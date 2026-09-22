@@ -1,0 +1,13 @@
+.env
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+.venv/
+.pi-lens.json
+.claude/skills/
+.agents/skills/
+/AGENTS.md
+.agents/AGENTS.md
+.claude/CLAUDE.md
