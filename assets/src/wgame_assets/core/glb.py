@@ -1,0 +1,177 @@
+"""A minimal, dependency-free reader for the JSON chunk of a ``.glb`` file.
+
+This exists so that the validation tests can inspect exported assets from the
+host Python interpreter, which has no ``bpy``, without pulling in a glTF
+library for what turns out to be about sixty lines of work.
+
+It reads the JSON chunk only and never decodes the binary buffer. That is
+enough for everything we need to assert, because the glTF specification
+requires every ``POSITION`` accessor to carry ``min`` and ``max``. Bounding
+boxes, orientation, mesh and material counts and triangle counts are all
+available without touching a single vertex.
+"""
+
+from __future__ import annotations
+
+import json
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+
+_MAGIC = 0x46546C67          # "glTF"
+_CHUNK_JSON = 0x4E4F534A     # "JSON"
+
+# glTF primitive mode 4 is TRIANGLES. Everything we export is triangles or
+# n-gons triangulated by the exporter, so any other mode means something
+# unexpected happened and the triangle count would be wrong.
+_MODE_TRIANGLES = 4
+
+
+class GlbError(ValueError):
+    """Raised when a file is not a readable binary glTF."""
+
+
+@dataclass(frozen=True)
+class Bounds:
+    """An axis-aligned bounding box in glTF axes: +X right, +Y up, +Z forward."""
+
+    min: tuple[float, float, float]
+    max: tuple[float, float, float]
+
+    @property
+    def size(self) -> tuple[float, float, float]:
+        return tuple(high - low for low, high in zip(self.min, self.max))
+
+    @property
+    def width(self) -> float:
+        """Extent across the vehicle, left to right."""
+        return self.size[0]
+
+    @property
+    def height(self) -> float:
+        """Extent from the ground upward."""
+        return self.size[1]
+
+    @property
+    def length(self) -> float:
+        """Extent along the facing axis, tail to nose."""
+        return self.size[2]
+
+
+def read_json_chunk(path: str | Path) -> dict:
+    """Parse and return the glTF JSON document embedded in a ``.glb``.
+
+    Raises:
+        GlbError: if the file is too short, is not a glb, declares an
+            unsupported container version, or has no JSON chunk first.
+    """
+    data = Path(path).read_bytes()
+    if len(data) < 20:
+        raise GlbError(f"{path}: file is {len(data)} bytes, too short to be a glb")
+
+    magic, version, total = struct.unpack_from("<III", data, 0)
+    if magic != _MAGIC:
+        raise GlbError(f"{path}: not a glb, magic was {magic:#x}")
+    if version != 2:
+        raise GlbError(f"{path}: unsupported glb container version {version}")
+    if total != len(data):
+        raise GlbError(f"{path}: header declares {total} bytes but the file is {len(data)}")
+
+    chunk_length, chunk_type = struct.unpack_from("<II", data, 12)
+    if chunk_type != _CHUNK_JSON:
+        raise GlbError(f"{path}: first chunk is {chunk_type:#x}, expected JSON")
+
+    raw = data[20 : 20 + chunk_length]
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise GlbError(f"{path}: JSON chunk is not valid UTF-8 JSON") from exc
+
+
+def _accessor_bounds(document: dict, accessor_index: int) -> Bounds:
+    accessors = document.get("accessors", [])
+    if not 0 <= accessor_index < len(accessors):
+        raise GlbError(f"accessor {accessor_index} does not exist")
+    accessor = accessors[accessor_index]
+    low, high = accessor.get("min"), accessor.get("max")
+    if not low or not high or len(low) != 3 or len(high) != 3:
+        raise GlbError(
+            f"accessor {accessor_index} has no 3-component min/max; "
+            "the glTF specification requires them on POSITION"
+        )
+    return Bounds(tuple(float(v) for v in low), tuple(float(v) for v in high))
+
+
+def scene_bounds(document: dict) -> Bounds:
+    """The union of every mesh primitive's POSITION bounds.
+
+    Node transforms are ignored, which is correct for this project only
+    because :func:`wgame_assets.core.meshbuild.translate` bakes all placement
+    into vertex data and leaves every node at the identity. The export
+    validator asserts that invariant, so this stays honest.
+
+    Raises:
+        GlbError: if the document contains no positioned geometry.
+    """
+    boxes = [
+        _accessor_bounds(document, primitive["attributes"]["POSITION"])
+        for mesh in document.get("meshes", [])
+        for primitive in mesh.get("primitives", [])
+        if "POSITION" in primitive.get("attributes", {})
+    ]
+    if not boxes:
+        raise GlbError("document contains no mesh primitives with POSITION data")
+
+    return Bounds(
+        tuple(min(b.min[axis] for b in boxes) for axis in range(3)),
+        tuple(max(b.max[axis] for b in boxes) for axis in range(3)),
+    )
+
+
+def triangle_count(document: dict) -> int:
+    """Total triangles across every primitive in the document.
+
+    Raises:
+        GlbError: if a primitive uses a mode other than TRIANGLES, since the
+            count would then be meaningless rather than merely wrong.
+    """
+    accessors = document.get("accessors", [])
+    total = 0
+    for mesh in document.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            mode = primitive.get("mode", _MODE_TRIANGLES)
+            if mode != _MODE_TRIANGLES:
+                raise GlbError(f"primitive uses mode {mode}, expected TRIANGLES ({_MODE_TRIANGLES})")
+            index = primitive.get("indices")
+            if index is None:
+                index = primitive["attributes"]["POSITION"]
+            total += accessors[index]["count"] // 3
+    return total
+
+
+def material_names(document: dict) -> list[str]:
+    """Material names in declaration order."""
+    return [material.get("name", "") for material in document.get("materials", [])]
+
+
+def node_names(document: dict) -> list[str]:
+    """Node names in declaration order."""
+    return [node.get("name", "") for node in document.get("nodes", [])]
+
+
+def has_identity_transforms(document: dict) -> bool:
+    """True when no node carries a non-identity translation, rotation or scale.
+
+    :func:`scene_bounds` is only valid when this holds.
+    """
+    for node in document.get("nodes", []):
+        if any(abs(v) > 1e-6 for v in node.get("translation", (0.0, 0.0, 0.0))):
+            return False
+        if any(abs(v - e) > 1e-6 for v, e in zip(node.get("scale", (1.0, 1.0, 1.0)), (1.0, 1.0, 1.0))):
+            return False
+        rotation = node.get("rotation", (0.0, 0.0, 0.0, 1.0))
+        if any(abs(v - e) > 1e-6 for v, e in zip(rotation, (0.0, 0.0, 0.0, 1.0))):
+            return False
+        if "matrix" in node:
+            return False
+    return True

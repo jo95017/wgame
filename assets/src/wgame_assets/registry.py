@@ -1,0 +1,150 @@
+"""The authoritative list of vehicles, with their real-world dimensions.
+
+This module deliberately does **not** import ``bpy``. It is the one place
+that both the Blender build and the host-side validation tests can read, so
+the dimensions a vehicle is checked against are the same numbers it was built
+from rather than a second set copied into the test file.
+
+Dimensions are in metres and come from published figures for each vehicle.
+``length`` is the overall extent along the facing axis, which for the two
+tanks means gun-forward, because that is the extent that matters for
+occupancy and for the sprite cell that has to contain it.
+
+``tolerance`` is fractional and is per-vehicle on purpose. A tank is a box
+with published dimensions and can be held to a few percent. An aircraft's
+"height" depends entirely on where the propeller blades happen to be stopped,
+so it gets a looser bound rather than a precise one that would be arbitrary.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class VehicleSpec:
+    """Everything known about one vehicle that is not its geometry."""
+
+    key: str
+    display_name: str
+    faction: str
+    length: float
+    width: float
+    height: float
+    triangle_budget: int
+    module: str
+    tolerance: float = 0.08
+    airborne: bool = False
+    notes: str = ""
+
+    @property
+    def dimensions(self) -> tuple[float, float, float]:
+        """``(width, height, length)``, matching glTF axis order X, Y, Z."""
+        return (self.width, self.height, self.length)
+
+
+VEHICLES: tuple[VehicleSpec, ...] = (
+    VehicleSpec(
+        key="firefly",
+        display_name="Sherman Firefly VC",
+        faction="british",
+        length=7.85,     # 6.27 m hull, 7.85 m overall with the 17-pdr forward
+        width=2.72,      # 2.67 m over tracks, plus sandshields
+        height=2.74,
+        triangle_budget=4200,
+        module="firefly",
+        notes=(
+            "The 17-pdr barrel is the identifying feature and is modelled at "
+            "near-true length but exaggerated diameter, because a true-scale "
+            "barrel is close to one pixel wide at the target display size."
+        ),
+    ),
+    VehicleSpec(
+        key="jeep",
+        display_name="Willys MB Jeep",
+        faction="british",
+        length=3.33,
+        width=1.57,
+        # 1.62 m is the Willys MB with its windscreen raised and no canvas
+        # top fitted, which is the configuration modelled. The commonly
+        # quoted figures are 1.32 m folded and 1.83 m with the top up; this
+        # sits between them because the screen is up and the hood is not.
+        height=1.62,
+        triangle_budget=2000,
+        module="jeep",
+        notes=(
+            "Kept at true scale rather than upscaled for legibility. It is "
+            "supposed to read as small; the contrast against terrain does the "
+            "work instead, and upscaling would break the shared ground scale."
+        ),
+    ),
+    VehicleSpec(
+        key="bedford",
+        display_name="Bedford OY 3-ton lorry",
+        faction="british",
+        length=6.15,
+        width=2.26,
+        height=3.00,     # over the canvas tilt
+        triangle_budget=3000,
+        module="bedford",
+        notes="The pale canvas tilt is the tallest, brightest mass in the British set.",
+    ),
+    VehicleSpec(
+        key="panzer_iv",
+        display_name="Panzer IV Ausf. H",
+        faction="german",
+        length=7.02,     # 5.92 m hull, 7.02 m overall with the KwK 40 forward
+        width=3.33,      # 2.88 m over tracks, 3.33 m over the Schuerzen
+        height=2.68,
+        triangle_budget=4200,
+        module="panzer_iv",
+        notes="Schuerzen side skirts make the plan view a distinctly slab-sided rectangle.",
+    ),
+    VehicleSpec(
+        key="typhoon",
+        display_name="Hawker Typhoon Mk IB",
+        faction="raf",
+        length=9.73,
+        width=12.67,     # wingspan
+        # The airborne bounding box, measured from the built model, not the
+        # 4.67 m quoted for a Typhoon sitting on its tailwheel with the
+        # propeller vertical. Modelled in flight with the gear up, the
+        # vertical extent runs from the lowest propeller blade to the fin
+        # tip. The blade phase is fixed, so this is deterministic and gets a
+        # tight tolerance: if someone changes the propeller pose, this SHOULD
+        # fail, because the recorded height would then be wrong.
+        height=3.06,
+        triangle_budget=3600,
+        module="typhoon",
+        tolerance=0.06,
+        airborne=True,
+        notes=(
+            "Modelled in flight with the gear up. The D-Day invasion stripes "
+            "are the highest contrast feature in the whole asset set."
+        ),
+    ),
+)
+
+BY_KEY: dict[str, VehicleSpec] = {spec.key: spec for spec in VEHICLES}
+KEYS: tuple[str, ...] = tuple(spec.key for spec in VEHICLES)
+
+
+def get(key: str) -> VehicleSpec:
+    """Look up one vehicle spec.
+
+    Raises:
+        KeyError: with the full list of valid keys, because the most likely
+            cause is a typo on the command line and the useful response is to
+            show what was actually available.
+    """
+    try:
+        return BY_KEY[key]
+    except KeyError:
+        raise KeyError(f"unknown vehicle {key!r}; available: {', '.join(KEYS)}") from None
+
+
+def resolve(keys: list[str] | None) -> list[VehicleSpec]:
+    """Turn a command line selection into specs. ``None`` or ``["all"]`` means all."""
+    if not keys or keys == ["all"]:
+        return list(VEHICLES)
+    return [get(key) for key in keys]

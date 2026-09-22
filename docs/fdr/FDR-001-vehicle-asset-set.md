@@ -1,0 +1,121 @@
+# FDR-001: WW2 vehicle asset set
+
+**Status:** Active
+**Last reviewed:** 2026-09-22
+
+## Overview
+
+The game's first five vehicles — a Sherman Firefly, a Willys Jeep, a Bedford
+lorry, a Panzer IV and a rocket-armed Hawker Typhoon — built procedurally in
+Blender and shipped as both glTF models and pre-rendered sprite atlases. They
+are designed to be identified instantly from a high camera at 24-96 pixels,
+against Normandy summer terrain.
+
+## Behavior
+
+- Five vehicles, each available as a single-mesh `.glb` and as a 16-heading
+  orthographic sprite sheet with a JSON manifest.
+- Every vehicle is modelled at true scale and sits on a single shared ground
+  scale; nothing is inflated for legibility.
+- Ground vehicles rest on the origin plane, so the engine can place them on
+  terrain with no per-asset offset. The Typhoon is modelled in flight.
+- Models face glTF `+Z`, are `+Y` up, and carry no node transforms.
+- British and German vehicles are distinguishable by value alone, without
+  resolving their shapes.
+- Each vehicle carries oversized national markings: Allied star, Balkenkreuz,
+  RAF roundels and D-Day invasion stripes.
+- Sprites and live geometry share one light rig, whose angles are recorded in
+  every sprite manifest.
+- The build validates each asset against published dimensions and a triangle
+  budget, and refuses to ship one that has drifted.
+
+## Design Decisions
+
+### 1. Silhouette first, detail never
+
+**Decision:** Every vehicle is designed around what it looks like as a
+24-48 pixel shape, and detail is added only where it does not compete.
+**Why:** At the target size a viewer resolves a shape and a colour, nothing
+more. The Firefly is "a very long line out of a boxy hull with a lump on the
+back of the turret"; the Panzer IV is "a hard-edged slab with a short gun".
+**Tradeoff:** Features that would dominate a close-up — hatches, tools, unit
+markings — are either omitted or deliberately understated.
+
+### 2. The 17-pounder barrel is exaggerated in diameter but not in length
+
+**Decision:** The Firefly's barrel is modelled at roughly 1.9 times true
+diameter. The Panzer IV's is treated the same way.
+**Why:** A true-scale barrel is 0.85 of a pixel on a 48-pixel vehicle and
+aliases into an intermittent smudge, losing the vehicle's single most
+identifying feature. Length carries the identification and costs nothing to
+keep honest, so only diameter is changed.
+**Tradeoff:** The guns are visibly too thick in a close-up or a screenshot
+compared against a photograph.
+
+### 3. The Jeep is not scaled up
+
+**Decision:** Kept at true 3.33 m length despite being the hardest asset to
+read.
+**Why:** Every vehicle shares one ground scale and inflating one breaks the
+relationship between all of them. A Jeep that reads as small is correct.
+**Tradeoff:** At the very bottom of the supported range it is close to a
+smudge. Its legibility is carried by value contrast and by its open crew
+compartment, which reads from above as a dark hole in a small pale shape.
+
+### 4. The Typhoon's invasion stripes are real geometry
+
+**Decision:** The wing is built as a run of abutting spanwise segments, each
+inheriting the chord the continuous wing would have had at its station, so the
+black and white bands are part of the wing structure.
+**Why:** They are the highest contrast feature in the whole asset set and the
+reason the aircraft is identifiable in a single frame. Applying them as decals
+over a tapered, cambered surface would have needed UVs, which ADR-003 rules
+out.
+**Tradeoff:** More geometry and more code than a texture, and changing the
+stripe layout means changing the wing's construction.
+
+### 5. German camouflage is deliberately too weak to be accurate
+
+**Decision:** The ambush-scheme swatches are held close in value to
+dunkelgelb, and applied only to horizontal surfaces.
+**Why:** A faithful high-contrast blotch pattern shatters a 32-pixel vehicle
+into fragments that read as several small objects rather than one tank. See
+ADR-004.
+**Tradeoff:** A close-up Panzer IV looks under-camouflaged to anyone who knows
+the scheme.
+
+### 6. Per-vehicle sprite framing, with scale in the manifest
+
+**Decision:** Each vehicle's sprite cell is fitted to its own bounding box
+across all headings, and the metres-per-pixel is written into its manifest.
+**Why:** One shared framing would waste most of the Jeep's cell to accommodate
+the Typhoon's 12.67 m span.
+**Tradeoff:** The engine **must** honour `metres_per_pixel` per vehicle.
+Drawing every sheet at the same pixel size puts a Jeep and a fighter at the
+same apparent scale.
+
+### 7. Value steps within a vehicle
+
+**Decision:** The Sherman's turret is painted a step lighter than its hull;
+suspension is painted a dusty variant; stowage is pale canvas.
+**Why:** One flat olive over a whole tank collapses at 32 px into a wedge that
+no longer reads as a hull with a turret on it. This was found by inspecting
+magnified distance renders, not predicted.
+**Tradeoff:** Slightly less uniform than a real freshly painted vehicle,
+though well within what wear and replacement produce in practice.
+
+## Related
+
+- **ADRs:** ADR-001, ADR-002, ADR-003, ADR-004, ADR-005
+
+## Open Questions
+
+- The Bevy-side orientation has not been verified by running Bevy, because
+  there is no Bevy project in this repository yet. See ADR-002.
+- The camera pitch is a build parameter defaulting to 50 degrees. The right
+  value depends on the game camera, which does not exist yet; sprites will need
+  re-rendering once it does.
+- No damaged, destroyed or crew-served variants exist.
+- Sprites carry colour and alpha only. A depth or normal pass would let the
+  engine light sprites dynamically and would let them intersect terrain
+  correctly, at roughly double the atlas size.

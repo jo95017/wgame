@@ -11,3 +11,14 @@ __pycache__/
 /AGENTS.md
 .agents/AGENTS.md
 .claude/CLAUDE.md
+
+# Preview and legibility renders are regenerable review artefacts, not
+# deliverables. They are also Cycles output, so they differ slightly on every
+# rebuild even with no art change, and committing them would add a few
+# megabytes of fresh binary blobs to history each time. Rebuild with:
+#   blender -b -P assets/src/build.py -- --vehicles all --stages previews
+#   .venv/bin/python tools/legibility_sheet.py
+assets/previews/
+
+# The .glb models and sprite atlases ARE committed: they are the deliverable,
+# and the test suite runs against them without needing Blender.

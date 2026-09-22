@@ -1,0 +1,161 @@
+{
+  "vehicle": "panzer_iv",
+  "display_name": "Panzer IV Ausf. H",
+  "faction": "german",
+  "sheet": "panzer_iv.png",
+  "sheet_size": [
+    1024,
+    1024
+  ],
+  "cell": 256,
+  "columns": 4,
+  "rows": 4,
+  "heading_count": 16,
+  "heading_step_degrees": 22.5,
+  "world_extent_metres": 9.323094,
+  "metres_per_pixel": 0.03641834,
+  "pivot": [
+    128.0,
+    128.0
+  ],
+  "camera": {
+    "projection": "orthographic",
+    "pitch_degrees": 50.0,
+    "note": "Index 0 has the vehicle facing the viewer, nose toward the bottom edge of the cell. Index n is n * heading_step_degrees further clockwise as seen on screen."
+  },
+  "sun": {
+    "elevation_degrees": 52.0,
+    "azimuth_degrees": 135.0,
+    "note": "World-fixed during the render, so each heading is lit differently. Match these angles in the engine's directional light or live geometry will not sit with the sprites."
+  },
+  "frames": [
+    {
+      "index": 0,
+      "heading_degrees": 0.0,
+      "x": 0,
+      "y": 0,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 1,
+      "heading_degrees": 22.5,
+      "x": 256,
+      "y": 0,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 2,
+      "heading_degrees": 45.0,
+      "x": 512,
+      "y": 0,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 3,
+      "heading_degrees": 67.5,
+      "x": 768,
+      "y": 0,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 4,
+      "heading_degrees": 90.0,
+      "x": 0,
+      "y": 256,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 5,
+      "heading_degrees": 112.5,
+      "x": 256,
+      "y": 256,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 6,
+      "heading_degrees": 135.0,
+      "x": 512,
+      "y": 256,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 7,
+      "heading_degrees": 157.5,
+      "x": 768,
+      "y": 256,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 8,
+      "heading_degrees": 180.0,
+      "x": 0,
+      "y": 512,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 9,
+      "heading_degrees": 202.5,
+      "x": 256,
+      "y": 512,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 10,
+      "heading_degrees": 225.0,
+      "x": 512,
+      "y": 512,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 11,
+      "heading_degrees": 247.5,
+      "x": 768,
+      "y": 512,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 12,
+      "heading_degrees": 270.0,
+      "x": 0,
+      "y": 768,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 13,
+      "heading_degrees": 292.5,
+      "x": 256,
+      "y": 768,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 14,
+      "heading_degrees": 315.0,
+      "x": 512,
+      "y": 768,
+      "w": 256,
+      "h": 256
+    },
+    {
+      "index": 15,
+      "heading_degrees": 337.5,
+      "x": 768,
+      "y": 768,
+      "w": 256,
+      "h": 256
+    }
+  ]
+}

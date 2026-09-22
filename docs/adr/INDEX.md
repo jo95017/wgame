@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Cross-cutting decisions about how this project is built, and why. Each record
+is settled: superseded by a later record rather than rewritten.
+
+For what a feature *does today*, see [the FDR index](../fdr/INDEX.md).
+
+| # | Decision | Date |
+|---|----------|------|
+| [ADR-001](ADR-001-procedural-blender-source-of-truth.md) | Procedural Blender Python is the source of truth for vehicle assets | 2026-09-22 |
+| [ADR-002](ADR-002-build-frame-and-axis-convention.md) | Vehicles are built nose along Blender -Y, so they export facing glTF +Z | 2026-09-22 |
+| [ADR-003](ADR-003-flat-pbr-materials-no-textures.md) | Flat PBR materials only, with no textures, UVs or vertex colours | 2026-09-22 |
+| [ADR-004](ADR-004-faction-separation-by-luminance-direction.md) | Factions separate from the terrain in opposite luminance directions | 2026-09-22 |
+| [ADR-005](ADR-005-ship-both-models-and-sprite-atlases.md) | Ship both glTF models and pre-rendered sprite atlases | 2026-09-22 |

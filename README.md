@@ -1,7 +1,146 @@
 # wgame
 
+A WW2 wargame. This repository currently contains the **vehicle graphics
+assets** and the pipeline that builds them. There is no game code yet.
+
 ## Overview
+
+Five vehicles, built procedurally in Blender and shipped in two forms:
+
+| Vehicle | Faction | Size (W x H x L) | Triangles |
+|---------|---------|------------------|-----------|
+| Sherman Firefly VC | British | 2.73 x 2.74 x 7.85 m | 1818 |
+| Willys MB Jeep | British | 1.54 x 1.61 x 3.35 m | 1298 |
+| Bedford OY 3-ton lorry | British | 2.33 x 3.00 x 6.22 m | 1482 |
+| Panzer IV Ausf. H | German | 3.38 x 2.62 x 7.02 m | 1688 |
+| Hawker Typhoon Mk IB | RAF | 12.67 x 3.06 x 9.65 m | 1988 |
+
+They are designed to be identified at a glance from a high camera at **24-96
+pixels**, against Normandy summer terrain, without looking low-poly or
+cartoonish. Everything about them follows from that constraint — see
+[ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md) for the
+colour system and [FDR-001](docs/fdr/FDR-001-vehicle-asset-set.md) for the set
+as a whole.
+
+## Layout
+
+```
+assets/
+  src/                 Blender build scripts — the source of truth
+    build.py           entry point
+    wgame_assets/
+      registry.py      the vehicles, with real dimensions and budgets
+      core/            palette, geometry, materials, markings, export, render
+      vehicles/        one module per vehicle
+  gltf/                <name>.glb            single-mesh models
+  sprites/             <name>.png + .json    16-heading atlas and manifest
+  previews/            inspection renders, including the legibility sheets
+tools/
+  legibility_sheet.py  magnifies the distance renders so they can be judged
+tests/                 validation, run without Blender
+docs/adr, docs/fdr     decisions and feature records
+```
 
 ## Setup
 
+Requires **Blender 5.x** on `PATH` (developed against 5.2.2 LTS). Cycles will
+use a Metal GPU if one is available and fall back to CPU with a printed notice.
+
+The tests do not need Blender:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install pytest pillow
+```
+
 ## Usage
+
+Build everything:
+
+```sh
+blender -b -P assets/src/build.py -- --vehicles all --stages all
+```
+
+Stages are independent and cost very different amounts. During modelling you
+usually want one vehicle and the fast stages:
+
+```sh
+blender -b -P assets/src/build.py -- --vehicles firefly --stages gltf,previews
+```
+
+| Stage | What it does | Roughly |
+|-------|--------------|---------|
+| `gltf` | builds and exports the models, with validation | seconds |
+| `previews` | hero, orthogonal and distance renders | ~10 s per vehicle |
+| `sprites` | 16-heading atlas and manifest | ~15 s per vehicle |
+
+Useful flags: `--pitch` (camera elevation, default 50), `--headings` (default
+16), `--cell` (sprite cell pixels, default 256), `--samples` (Cycles samples,
+default 128).
+
+### Judging legibility
+
+The point of the whole exercise is whether these read at distance, and a tiny
+PNG cannot be judged on a modern display. This magnifies the distance renders
+with nearest-neighbour and composites them over terrain colours:
+
+```sh
+.venv/bin/python tools/legibility_sheet.py --vehicles firefly
+```
+
+The result lands at `assets/previews/<name>/<name>_legibility.png`. Look at
+this, not at the hero render, when deciding whether a change helped.
+
+### Tests
+
+```sh
+.venv/bin/python -m pytest tests/ -q
+```
+
+These run against the committed build products, so they need the assets to have
+been built but not Blender itself. They cover orientation, scale against
+published dimensions, triangle budgets, material rules, atlas manifest
+consistency, and — most usefully — whether each vehicle still stands out from
+the terrain when downsampled to 32 pixels.
+
+## Using the assets in Bevy
+
+Target is **Bevy 0.19.1**.
+
+The models are single-mesh, transform-free, texture-free glTF, so they load
+with no import settings:
+
+```rust
+commands.spawn((
+    WorldAssetRoot(asset_server.load(
+        GltfAssetLabel::Scene(0).from_asset("gltf/firefly.glb"),
+    )),
+    Transform::from_xyz(0.0, 0.0, 0.0),
+));
+```
+
+Two things to get right:
+
+**Orientation.** Vehicles face **glTF +Z**, which is the forward axis in the
+glTF specification. Bevy's forward is **-Z**, and `bevy_gltf`'s
+`convert_coordinates` setting governs whether that conversion is applied. With
+it enabled the vehicles face Bevy forward correctly; without it they face
+backwards and need a 180-degree yaw. This is documented from Bevy's
+documentation and **has not been verified by running Bevy**, since this
+repository has no Bevy project yet. Confirm it and update
+[ADR-002](docs/adr/ADR-002-build-frame-and-axis-convention.md).
+
+**Lighting.** The sprites bake a specific sun, recorded in every manifest:
+52 degrees elevation, 135 degrees azimuth, slightly warm. Match it in the
+engine's `DirectionalLight` or live models and sprites will not agree.
+
+If you use the sprites, scale each one by its manifest's `metres_per_pixel`.
+Each vehicle is framed to its own bounding box, so drawing every sheet at the
+same pixel size makes a Jeep the size of a Sherman.
+
+## Status
+
+Assets are complete and validated. Not yet done: no game code, no Bevy-side
+verification, no damaged or destroyed variants, and the sprite camera pitch is
+a guess at 50 degrees until a real game camera exists. Tracked in git-bug —
+see [the git-bug workflow](docs/git-bug-workflow.md).
