@@ -35,6 +35,13 @@ class VehicleSpec:
     module: str
     tolerance: float = 0.08
     airborne: bool = False
+    # A material used by exactly one off-centre part, plus the side it must
+    # fall on. Mirroring is an isometry, so it preserves size, triangle count,
+    # axis order, centring and ground contact: every dimensional test passes
+    # on a mirrored model. Naming a genuinely one-sided feature is the only
+    # way to catch it automatically.
+    chirality_material: str | None = None
+    chirality_side: str = "port"
     notes: str = ""
 
     @property
@@ -49,10 +56,18 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         display_name="Sherman Firefly VC",
         faction="british",
         length=7.85,     # 6.27 m hull, 7.85 m overall with the 17-pdr forward
-        width=2.72,      # 2.67 m over tracks, plus sandshields
+        # 2.67 m over the tracks. Sandshields are not modelled: late-war
+        # Fireflies routinely lost them, and leaving them off keeps the track
+        # visible along the hull side.
+        width=2.67,
         height=2.74,
         triangle_budget=4200,
         module="firefly",
+        # The loader's hatch is the only part painted british_olive_dark, and
+        # it sits to port at x = -0.40. The commander's cupola is offset to
+        # starboard opposite it.
+        chirality_material="british_olive_dark",
+        chirality_side="port",
         notes=(
             "The 17-pdr barrel is the identifying feature and is modelled at "
             "near-true length but exaggerated diameter, because a true-scale "

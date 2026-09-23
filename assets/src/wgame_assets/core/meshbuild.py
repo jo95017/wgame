@@ -164,6 +164,62 @@ def extrude_profile(
     return mesh_from_pydata(name, verts, faces)
 
 
+def slope_plate_profile(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    *,
+    position: float,
+    half_length: float,
+    thickness: float,
+) -> list[tuple[float, float]]:
+    """A profile for a plate lying flat on a sloped surface.
+
+    Hatches, applique armour and access panels sit *on* a glacis rather than
+    on a horizontal deck, and a plain box laid at one intersects it at an
+    angle and looks like a mistake. This returns the four-point parallelogram
+    that lies flush on the line from ``start`` to ``end``, ready for
+    :func:`extrude_profile`.
+
+    Args:
+        start: ``(y, z)`` at the bottom of the sloped surface.
+        end: ``(y, z)`` at the top of it.
+        position: where the plate sits along the slope, 0 at ``start`` and
+            1 at ``end``.
+        half_length: half the plate's extent along the slope.
+        thickness: how far it stands proud, measured along the surface normal.
+
+    Raises:
+        ValueError: if ``start`` and ``end`` are the same point.
+    """
+    run = (end[0] - start[0], end[1] - start[1])
+    length = math.hypot(run[0], run[1])
+    if length < 1e-9:
+        raise ValueError("a sloped surface needs two distinct points")
+
+    along = (run[0] / length, run[1] / length)
+    # Rotating the direction a quarter turn gives the outward normal, which
+    # for a forward-and-upward glacis points forward and up.
+    normal = (-along[1], along[0])
+
+    centre = (
+        start[0] + along[0] * length * position,
+        start[1] + along[1] * length * position,
+    )
+
+    def point(along_scale: float, normal_scale: float) -> tuple[float, float]:
+        return (
+            centre[0] + along[0] * along_scale + normal[0] * normal_scale,
+            centre[1] + along[1] * along_scale + normal[1] * normal_scale,
+        )
+
+    return [
+        point(-half_length, 0.0),
+        point(half_length, 0.0),
+        point(half_length, thickness),
+        point(-half_length, thickness),
+    ]
+
+
 def box(name: str, size: Vec3, center: Vec3 = (0.0, 0.0, 0.0)) -> bpy.types.Object:
     """An axis-aligned cuboid of ``size`` centred on ``center``."""
     sx, sy, sz = (component / 2.0 for component in size)

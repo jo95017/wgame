@@ -134,3 +134,41 @@ def test_materials_are_opaque_and_unlit_by_textures(document: dict):
         assert "baseColorTexture" not in pbr
         base = pbr.get("baseColorFactor", [1, 1, 1, 1])
         assert base[3] == pytest.approx(1.0), "a translucent material would need engine setup"
+
+
+def test_vehicle_is_not_mirrored(document: dict, spec: registry.VehicleSpec):
+    """Catch a left-right mirrored model, which every other test passes.
+
+    Mirroring is an isometry. It preserves the bounding box, the triangle
+    count, which axis is longest, lateral symmetry, material counts and
+    ground contact, so a suite that asks "right size, right way up, within
+    budget, centred" is fully green on a mirrored vehicle. The defect then
+    surfaces only when a human looks at it, and for something drawn at forty
+    pixels it can survive a long way.
+
+    The only defence is to name a feature that genuinely exists on one side
+    and assert its sign. Each vehicle nominates one in the registry, as a
+    material used by exactly one off-centre part.
+    """
+    if spec.chirality_material is None:
+        pytest.skip(f"{spec.key} has no chirality marker in the registry")
+
+    bounds = glb.bounds_for_material(document, spec.chirality_material)
+    assert bounds is not None, (
+        f"{spec.key} names {spec.chirality_material!r} as its chirality marker "
+        "but no geometry uses that material"
+    )
+
+    low, high = bounds.min[0], bounds.max[0]
+    if spec.chirality_side == "port":
+        assert high < 0.0, (
+            f"{spec.key}: the {spec.chirality_material} part spans "
+            f"x={low:.3f}..{high:.3f}, which is not entirely to port. "
+            "The model looks mirrored."
+        )
+    else:
+        assert low > 0.0, (
+            f"{spec.key}: the {spec.chirality_material} part spans "
+            f"x={low:.3f}..{high:.3f}, which is not entirely to starboard. "
+            "The model looks mirrored."
+        )

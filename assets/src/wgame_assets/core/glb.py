@@ -149,6 +149,33 @@ def triangle_count(document: dict) -> int:
     return total
 
 
+def bounds_for_material(document: dict, material_name: str) -> Bounds | None:
+    """Bounds of the geometry painted with one material, or ``None`` if absent.
+
+    Each material becomes its own glTF primitive, so a part painted in a
+    swatch nothing else uses can be located precisely from the accessor
+    min/max alone, without decoding any vertex data. That is what makes a
+    chirality assertion possible from the JSON chunk.
+    """
+    try:
+        index = material_names(document).index(material_name)
+    except ValueError:
+        return None
+
+    boxes = [
+        _accessor_bounds(document, primitive["attributes"]["POSITION"])
+        for mesh in document.get("meshes", [])
+        for primitive in mesh.get("primitives", [])
+        if primitive.get("material") == index and "POSITION" in primitive.get("attributes", {})
+    ]
+    if not boxes:
+        return None
+    return Bounds(
+        tuple(min(b.min[axis] for b in boxes) for axis in range(3)),
+        tuple(max(b.max[axis] for b in boxes) for axis in range(3)),
+    )
+
+
 def material_names(document: dict) -> list[str]:
     """Material names in declaration order."""
     return [material.get("name", "") for material in document.get("materials", [])]

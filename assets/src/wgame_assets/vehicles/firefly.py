@@ -5,13 +5,24 @@ everything distinctive about its silhouette follows from that gun: a barrel
 far longer than any other Sherman's, and a large counterweight box bolted to
 the back of the turret to balance it.
 
-That gives the asset a clear design target. At the sizes this game draws at,
-the viewer is not going to resolve a Sherman's suspension or count its
-hatches. What they can resolve is **a long thin line sticking a long way out
-of a boxy hull, with a lump on the back of the turret**, and that reads as
-"Firefly" and not as "Sherman" or "Panzer". So the barrel and the
-counterweight get the attention, and the rest of the vehicle is built to be
-correct without competing for notice.
+But a long gun on a generic box is not a Sherman, and the governing rule for
+this asset set is that a simple shape still has to be recognisable to someone
+who knows the original. For a Sherman that means four things, and the hull is
+built around them:
+
+1. **A large sloped glacis.** The front plate is the dominant feature of the
+   hull, not a chamfer on a box. It runs at about 43 degrees and covers most
+   of the front of the vehicle.
+2. **A rounded cast nose.** The three-piece final drive housing is bolted
+   across the front, low and protruding, and it is the reason a Sherman's
+   front never reads as a flat wedge.
+3. **Hull flush with the tracks.** A Sherman's sponsons extend out to the
+   track's outer face. An earlier version narrowed the hull so the tracks
+   would show as dark strips from above, which bought a little legibility at
+   the cost of the vehicle's proportions and made it read as a narrow box
+   sitting on wide tracks. Accuracy of a distinctive characteristic wins.
+4. **A trapezoidal side view.** Sloped glacis forward, flat deck, sloped
+   tail. Not a rectangle.
 
 The one place this departs from scale is barrel diameter. A 17-pounder barrel
 is about 140 mm across. Over a 7.85 m vehicle drawn 48 pixels wide, that is
@@ -30,77 +41,102 @@ from ..core import markings, meshbuild, palette, running_gear
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
-# --- the layout, as named numbers rather than literals in the build ---------
+# --- hull -------------------------------------------------------------------
+# The hull is flush with the track outer faces, which is what a Sherman
+# actually looks like: 2.62 m over the sponsons against tracks 2.67 m over
+# their outer edges. The tracks read as a thin dark line at the very edge of
+# the plan view rather than as separate strips either side of a narrow box.
 
-HULL_FRONT_Y = -2.85
 HULL_REAR_Y = 3.135
-HULL_WIDTH = 2.30
-HULL_FLOOR_Z = 0.45
-HULL_ROOF_Z = 1.75
-GLACIS_TOP_Y = -1.95          # where the sloped front plate meets the deck
-ENGINE_DECK_END_Y = 2.60
+HULL_WIDTH = 2.62
+HULL_FLOOR_Z = 0.52
+HULL_ROOF_Z = 1.83
+# The engine deck runs almost to the tail. An earlier version turned back at
+# 2.55 m down to 1.38 m, which put a chamfer across the whole rear quarter of
+# the tank and read as a wedge-shaped stern the real vehicle does not have.
+ENGINE_DECK_END_Y = 2.86
+REAR_PLATE_TOP_Z = 1.62
 
-# The cast final drive housing across the nose. A Sherman's rounded snout is
-# one of its few genuinely distinctive features from the front and it is what
-# stops the hull reading as a plain wedge in three-quarter views.
-NOSE_RADIUS = 0.50
-NOSE_LENGTH = 2.20
+# The glacis, as the two points its sloped face runs between. Everything that
+# sits on the front plate is positioned along this line rather than guessed.
+GLACIS_BOTTOM = (-2.60, 1.00)
+GLACIS_TOP = (-1.70, HULL_ROOF_Z)
+
+# The cast final drive housing, modelled as a cylinder lying across the nose,
+# which is close to what the real three-piece casting is. Deliberately large
+# enough to still register at distance.
+NOSE_RADIUS = 0.52
+NOSE_LENGTH = 2.30
+NOSE_Y = -2.60
 NOSE_Z = 0.72
 
-TRACK_X = 1.12                # centre of each track run
+# --- running gear -----------------------------------------------------------
+
+TRACK_X = 1.12
 TRACK_WIDTH = 0.42
-TRACK_TOP_Z = 0.95
-TRACK_FRONT_Y = -2.98
-TRACK_REAR_Y = 2.98
+TRACK_TOP_Z = 0.98
+TRACK_FRONT_Y = -2.95
+# Carried back nearly flush with the hull tail, so no part of the hull hangs
+# below or behind the track line.
+TRACK_REAR_Y = 3.10
 
 WHEEL_RADIUS = 0.27
-WHEEL_FACE_X = TRACK_X + TRACK_WIDTH / 2.0     # the track's outer face
+WHEEL_FACE_X = TRACK_X + TRACK_WIDTH / 2.0
 WHEEL_Y = (-2.28, -1.52, -0.43, 0.33, 1.42, 2.18)
 BOGIE_Y = (-1.90, -0.05, 1.80)
 
-TURRET_Y = -0.25
-TURRET_RADIUS = 0.88
-TURRET_TOP_RADIUS = 0.80
-TURRET_HEIGHT = 0.82
+# --- turret -----------------------------------------------------------------
+
+TURRET_Y = -0.20
+TURRET_RADIUS = 0.95
+TURRET_TOP_RADIUS = 0.86
+TURRET_HEIGHT = 0.75
 TURRET_ROOF_Z = HULL_ROOF_Z + TURRET_HEIGHT
 
-GUN_Z = 2.05
-MANTLET_Y = -1.15
-BARREL_BREECH_Y = -1.30
+# The counterweight bolts straight onto the back of the round turret. An
+# earlier version put a separate bustle box between the two, which added a
+# third mass behind the turret and turned the Firefly's one distinctive
+# feature into a muddle of blocks.
+COUNTERWEIGHT_FRONT_Y = 0.68
+COUNTERWEIGHT_REAR_Y = 1.38
+
+# --- gun --------------------------------------------------------------------
+
+GUN_Z = 2.20
+MANTLET_Y = -1.12
+BARREL_BREECH_Y = -1.25
 BARREL_MUZZLE_Y = -4.40
 BARREL_RADIUS = 0.135         # ~1.9x true scale; see the module docstring
 BARREL_MUZZLE_RADIUS = 0.115
 MUZZLE_BRAKE_RADIUS = 0.175
 MUZZLE_BRAKE_LENGTH = 0.32
 
-STAR_RADIUS = 0.58
+STAR_RADIUS = 0.55
 
 
 def _hull_profile() -> list[tuple[float, float]]:
-    """The hull's side outline: sloped glacis, flat deck, cut-off tail.
+    """The hull's side outline: a trapezoid, not a rectangle.
 
-    The engine deck is modelled flat rather than with the Sherman's slight
-    rearward slope. The slope is about 80 mm over two and a half metres,
-    invisible at any supported zoom, and a flat deck gives the recognition
-    star a plane to sit on without needing to be tilted to match.
+    Read from the bottom of the glacis: up the sloped front plate, back along
+    the flat deck, down the sloped tail, then forward along the floor. The
+    floor sits below the track top and is hidden behind the tracks in any
+    side view, which is correct and saves modelling a separate narrower lower
+    hull that nobody can see.
     """
     return [
-        (HULL_FRONT_Y, 0.95),
-        (GLACIS_TOP_Y, HULL_ROOF_Z),
+        GLACIS_BOTTOM,
+        GLACIS_TOP,
         (ENGINE_DECK_END_Y, HULL_ROOF_Z),
-        (HULL_REAR_Y, 1.15),
+        (HULL_REAR_Y, REAR_PLATE_TOP_Z),
         (HULL_REAR_Y, HULL_FLOOR_Z),
-        (HULL_FRONT_Y, HULL_FLOOR_Z),
+        (GLACIS_BOTTOM[0], HULL_FLOOR_Z),
     ]
 
 
-def build(spec: VehicleSpec) -> list[bpy.types.Object]:
-    """Build the Firefly and return its painted parts, ready to be joined."""
+def _build_running_gear() -> list[bpy.types.Object]:
+    """Tracks, road wheels and suspension blocks."""
     parts: list[bpy.types.Object] = []
 
-    # --- running gear -------------------------------------------------------
-    # Painted first so it sits at the bottom of the material list, which keeps
-    # the dark track primitive adjacent in the exported file.
     profile = running_gear.track_profile(
         front_y=TRACK_FRONT_Y,
         rear_y=TRACK_REAR_Y,
@@ -115,7 +151,7 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
         y_positions=WHEEL_Y,
         x_face=WHEEL_FACE_X,
         wheel_radius=WHEEL_RADIUS,
-        wheel_width=0.07,
+        wheel_width=0.06,
     ):
         parts.append(assign(meshbuild.shade_smooth(wheel), palette.RUBBER))
 
@@ -126,83 +162,119 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     for housing in running_gear.bogie_housings(
         "bogie",
         y_positions=BOGIE_Y,
-        x_center=WHEEL_FACE_X - 0.04,
-        size=(0.10, 0.74, 0.46),
+        x_center=WHEEL_FACE_X - 0.05,
+        size=(0.09, 0.74, 0.46),
         z=0.52,
     ):
         parts.append(assign(housing, palette.BRITISH_OLIVE_DUSTY))
 
-    # --- hull ---------------------------------------------------------------
+    return parts
+
+
+def _build_hull() -> list[bpy.types.Object]:
+    """Hull, nose casting, glacis hatches and applique armour."""
+    parts: list[bpy.types.Object] = []
+
     hull = meshbuild.extrude_profile("hull", _hull_profile(), HULL_WIDTH)
     meshbuild.bevel(hull, width=0.045, segments=2)
     parts.append(assign(hull, palette.BRITISH_OLIVE))
 
     nose = meshbuild.cylinder(
-        "nose", NOSE_RADIUS, NOSE_LENGTH, center=(0.0, HULL_FRONT_Y, NOSE_Z), axis="X", segments=14
+        "nose", NOSE_RADIUS, NOSE_LENGTH, center=(0.0, NOSE_Y, NOSE_Z), axis="X", segments=16
     )
     meshbuild.shade_smooth(nose, angle=50.0)
     parts.append(assign(nose, palette.BRITISH_OLIVE))
 
-    # Driver and co-driver hatches. Too small to resolve at 32 px, but they
-    # are the only thing breaking up the front deck at the top of the
-    # supported zoom range, where a blank plate looks unfinished.
-    for index, x in enumerate((-0.52, 0.52)):
-        hatch_plate = meshbuild.cylinder(
-            f"crew_hatch_{index}", 0.26, 0.06,
-            center=(x, -1.62, HULL_ROOF_Z + 0.03), axis="Z", segments=10,
+    # Driver and co-driver hatches, lying flush ON the glacis rather than on
+    # the deck. They are on the sloped plate on the real vehicle, and putting
+    # them there is what makes the glacis read as a surface with things on it
+    # rather than as a bare chamfer.
+    hatch_profile = meshbuild.slope_plate_profile(
+        GLACIS_BOTTOM, GLACIS_TOP, position=0.58, half_length=0.30, thickness=0.09
+    )
+    for index, x in enumerate((-0.58, 0.58)):
+        hatch = meshbuild.extrude_profile(
+            f"crew_hatch_{index}", hatch_profile, 0.62, x_center=x
         )
-        meshbuild.shade_smooth(hatch_plate, angle=50.0)
-        parts.append(assign(hatch_plate, palette.BRITISH_OLIVE_DARK))
+        meshbuild.bevel(hatch, width=0.03, segments=2)
+        parts.append(assign(hatch, palette.BRITISH_OLIVE))
 
-    # --- turret -------------------------------------------------------------
+    # Applique armour patches over the sponson ammunition stowage: a real
+    # late-production feature, and a cheap value break on an otherwise blank
+    # hull side.
+    half_width = HULL_WIDTH / 2.0
+    for index, (side, y) in enumerate(((-1.0, -0.95), (1.0, -0.95), (-1.0, 0.35), (1.0, 0.35))):
+        plate = meshbuild.box(
+            f"applique_{index}", (0.05, 0.72, 0.52), (side * half_width, y, 1.42)
+        )
+        meshbuild.bevel(plate, width=0.02, segments=2)
+        parts.append(assign(plate, palette.BRITISH_OLIVE_DUSTY))
+
+    return parts
+
+
+def _build_turret() -> list[bpy.types.Object]:
+    """Cast turret, bustle, the Firefly counterweight, and roof fittings."""
+    parts: list[bpy.types.Object] = []
+
     turret = meshbuild.cylinder(
         "turret",
         TURRET_RADIUS,
         TURRET_HEIGHT,
         center=(0.0, TURRET_Y, HULL_ROOF_Z + TURRET_HEIGHT / 2.0),
         axis="Z",
-        segments=18,
+        segments=20,
         end_radius=TURRET_TOP_RADIUS,
     )
     meshbuild.shade_smooth(turret, angle=50.0)
     parts.append(assign(turret, palette.BRITISH_OLIVE_TURRET))
 
-    bustle = meshbuild.box("bustle", (1.35, 0.85, 0.66), (0.0, 0.62, 2.08))
-    meshbuild.bevel(bustle, width=0.04, segments=2)
-    parts.append(assign(bustle, palette.BRITISH_OLIVE_TURRET))
-
     # The counterweight. Historically a plain welded box, and the second
     # thing after the barrel that says "Firefly" rather than "Sherman", so it
-    # is modelled at full size and left as a hard-edged block that catches a
-    # highlight against the rounded turret behind it.
-    counterweight = meshbuild.box("counterweight", (0.74, 0.58, 0.58), (0.0, 1.18, 2.14))
+    # is modelled at full size and left as a single hard-edged block that
+    # catches a highlight against the rounded turret ahead of it.
+    weight_length = COUNTERWEIGHT_REAR_Y - COUNTERWEIGHT_FRONT_Y
+    counterweight = meshbuild.box(
+        "counterweight",
+        (0.92, weight_length, 0.60),
+        (0.0, (COUNTERWEIGHT_FRONT_Y + COUNTERWEIGHT_REAR_Y) / 2.0, HULL_ROOF_Z + 0.32),
+    )
     meshbuild.bevel(counterweight, width=0.03, segments=2)
     parts.append(assign(counterweight, palette.BRITISH_OLIVE_TURRET))
 
+    # The commander's cupola is offset to starboard and the loader's hatch to
+    # port. That asymmetry is real, and it is also the only feature that lets
+    # a test tell a correctly built vehicle from a mirrored one.
     cupola = meshbuild.cylinder(
-        "cupola", 0.30, 0.17, center=(0.42, -0.60, TURRET_ROOF_Z + 0.085), axis="Z", segments=12
+        "cupola", 0.30, 0.16, center=(0.42, -0.55, TURRET_ROOF_Z + 0.08), axis="Z", segments=14
     )
     meshbuild.shade_smooth(cupola, angle=50.0)
     parts.append(assign(cupola, palette.BRITISH_OLIVE_TURRET))
 
     hatch = meshbuild.cylinder(
-        "hatch", 0.24, 0.07, center=(-0.40, -0.55, TURRET_ROOF_Z + 0.035), axis="Z", segments=12
+        "loader_hatch", 0.24, 0.07,
+        center=(-0.40, -0.50, TURRET_ROOF_Z + 0.035), axis="Z", segments=12,
     )
     meshbuild.shade_smooth(hatch, angle=50.0)
     parts.append(assign(hatch, palette.BRITISH_OLIVE_DARK))
 
-    # --- gun ----------------------------------------------------------------
+    return parts
+
+
+def _build_gun() -> list[bpy.types.Object]:
+    """Mantlet, the 17-pounder barrel, and its muzzle brake."""
+    parts: list[bpy.types.Object] = []
+
     mantlet = meshbuild.cylinder(
-        "mantlet", 0.42, 0.45, center=(0.0, MANTLET_Y, GUN_Z), axis="Y", segments=14
+        "mantlet", 0.42, 0.46, center=(0.0, MANTLET_Y, GUN_Z), axis="Y", segments=16
     )
     meshbuild.shade_smooth(mantlet, angle=50.0)
     parts.append(assign(mantlet, palette.BRITISH_OLIVE_TURRET))
 
-    barrel_length = BARREL_MUZZLE_Y - BARREL_BREECH_Y
     barrel = meshbuild.cylinder(
         "barrel",
         BARREL_RADIUS,
-        abs(barrel_length),
+        abs(BARREL_MUZZLE_Y - BARREL_BREECH_Y),
         center=(0.0, (BARREL_BREECH_Y + BARREL_MUZZLE_Y) / 2.0, GUN_Z),
         axis="Y",
         segments=12,
@@ -224,31 +296,41 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     meshbuild.shade_smooth(brake, angle=50.0)
     parts.append(assign(brake, palette.GUN_STEEL))
 
-    # --- stowage and fittings ----------------------------------------------
-    # The pale canvas roll rides on the turret bustle, not on the engine deck.
-    # On the deck it sat close enough to the recognition star that at 32-48 px
-    # the two merged into one shapeless light streak and neither read for what
-    # it was. Moving it onto the turret separates the two light marks, gives
-    # the rear deck to the star alone, and adds usefully to the turret mass,
-    # which is the silhouette feature that most needed the help.
-    bedroll = meshbuild.box("bedroll", (0.92, 0.48, 0.24), (0.0, 0.98, 2.53))
-    meshbuild.bevel(bedroll, width=0.04, segments=2)
-    parts.append(assign(bedroll, palette.BRITISH_CANVAS))
+    return parts
 
-    for index, (size, center) in enumerate(
-        (
-            ((0.62, 0.80, 0.28), (0.74, 1.62, HULL_ROOF_Z + 0.14)),
-            ((0.52, 0.58, 0.24), (-0.74, 1.55, HULL_ROOF_Z + 0.12)),
-        )
-    ):
-        stow = meshbuild.box(f"stowage_{index}", size, center)
+
+def _build_stowage() -> list[bpy.types.Object]:
+    """Stowage, exhaust and the recognition star."""
+    parts: list[bpy.types.Object] = []
+
+    # No canvas roll on the turret. It was there to pull a second light mark
+    # away from the recognition star, but with the separate bustle removed the
+    # turret finally reads as one round mass with one block behind it, and a
+    # pale lump on the roof undid exactly that. The star is now the only light
+    # mark on the vehicle, which is what it should be.
+    # Flanking the star on the rear deck rather than sitting just behind the
+    # counterweight, where in side view they stacked against it and turned
+    # the turret's one clean block back into a pile of boxes.
+    for index, x in enumerate((-1.00, 1.00)):
+        stow = meshbuild.box(f"stowage_{index}", (0.50, 0.66, 0.26), (x, 2.05, HULL_ROOF_Z + 0.13))
         meshbuild.bevel(stow, width=0.03, segments=2)
         parts.append(assign(stow, palette.BRITISH_OLIVE_DUSTY))
 
-    exhaust = meshbuild.box("exhaust", (0.95, 0.22, 0.28), (0.0, 3.02, 1.00))
+    exhaust = meshbuild.box("exhaust", (0.95, 0.20, 0.26), (0.0, 3.05, 1.05))
     parts.append(assign(exhaust, palette.EXHAUST_RUST))
 
-    star = markings.star("star", STAR_RADIUS, HULL_ROOF_Z, center=(0.0, 2.15))
+    star = markings.star("star", STAR_RADIUS, HULL_ROOF_Z, center=(0.0, 2.10))
     parts.append(assign(star, palette.MARKING_WHITE))
 
     return parts
+
+
+def build(spec: VehicleSpec) -> list[bpy.types.Object]:
+    """Build the Firefly and return its painted parts, ready to be joined."""
+    return [
+        *_build_running_gear(),
+        *_build_hull(),
+        *_build_turret(),
+        *_build_gun(),
+        *_build_stowage(),
+    ]
