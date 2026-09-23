@@ -5,15 +5,16 @@
 
 ## Overview
 
-The game's first five vehicles — a Sherman Firefly, a Willys Jeep, a Bedford
-lorry, a Panzer IV and a rocket-armed Hawker Typhoon — built procedurally in
+The game's first six vehicles — a Sherman Firefly, a Willys Jeep, a Bedford
+lorry, a Panzer IV, an Sd.Kfz. 251 half-track and a rocket-armed Hawker
+Typhoon — built procedurally in
 Blender and shipped as both glTF models and pre-rendered sprite atlases. They
 are designed to be identified instantly from a high camera at 24-96 pixels,
 against Normandy summer terrain.
 
 ## Behavior
 
-- Five vehicles, each available as a `.glb` and as a 16-heading orthographic
+- Six vehicles, each available as a `.glb` and as a 16-heading orthographic
   sprite sheet with a JSON manifest.
 - Vehicles export as one glTF node per rigid group. Most are a single
   `hull` node; the Firefly adds a `turret` node that traverses, carrying

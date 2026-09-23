@@ -453,6 +453,42 @@ def loft_ellipse(
     return mesh_from_pydata(name, verts, faces)
 
 
+def loft_rings(name: str, rings: Sequence[Sequence[Vec3]]) -> bpy.types.Object:
+    """A solid through a series of 3D rings, each with the same number of points.
+
+    The general case the other lofts specialise. Each ring is a closed
+    cross-section given as explicit points, so a section can change shape
+    along the body and its end can be slanted: a hull whose rear plate leans
+    back at the top is a last ring whose points sit further aft the higher
+    they are. Both ends are capped with the first and last ring.
+
+    Raises:
+        ValueError: with fewer than two rings, rings of fewer than three
+            points, or rings of different sizes.
+    """
+    if len(rings) < 2:
+        raise ValueError(f"{name}: a loft needs at least 2 rings, got {len(rings)}")
+    count = len(rings[0])
+    if count < 3:
+        raise ValueError(f"{name}: a ring needs at least 3 points, got {count}")
+    for index, ring_points in enumerate(rings):
+        if len(ring_points) != count:
+            raise ValueError(f"{name}: ring {index} has {len(ring_points)} points, expected {count}")
+
+    verts: list[Vec3] = [tuple(point) for ring_points in rings for point in ring_points]
+    last = (len(rings) - 1) * count
+    faces: list[list[int]] = [list(range(count - 1, -1, -1)), list(range(last, last + count))]
+    for ring in range(len(rings) - 1):
+        base = ring * count
+        for index in range(count):
+            nxt = (index + 1) % count
+            faces.append([base + index, base + nxt, base + nxt + count, base + index + count])
+
+    # Normals are recalculated from the closed solid, so ring winding does
+    # not matter.
+    return mesh_from_pydata(name, verts, faces)
+
+
 def _unit(vector: Vec3) -> Vec3:
     """``vector`` scaled to length one.
 

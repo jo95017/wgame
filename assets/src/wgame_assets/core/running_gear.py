@@ -108,7 +108,7 @@ def bogie_row(
     height = wheel_radius if z is None else z
     wheels: list[bpy.types.Object] = []
     for index, y in enumerate(y_positions):
-        for side, sign in (("r", 1.0), ("l", -1.0)):
+        for side, sign in (("l", 1.0), ("r", -1.0)):
             wheels.append(
                 meshbuild.cylinder(
                     f"{name}_{side}{index}",
@@ -138,7 +138,7 @@ def bogie_housings(
     """
     blocks: list[bpy.types.Object] = []
     for index, y in enumerate(y_positions):
-        for side, sign in (("r", 1.0), ("l", -1.0)):
+        for side, sign in (("l", 1.0), ("r", -1.0)):
             blocks.append(
                 meshbuild.box(f"{name}_{side}{index}", size, (sign * x_center, y, z))
             )

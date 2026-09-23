@@ -2,6 +2,24 @@
 
 ## 2026-09-23, evening
 
+### Added
+
+- **Sd.Kfz. 251/1 Ausf. D half-track**, the sixth vehicle and the first
+  German soft target. Measured from the side view and the plan, front and
+  rear views of two drawings in a saved blog post, whose printed 5.8 x 2.1 m
+  they reproduce at a common scale. Built around its distinctive
+  characteristics: an open-topped hull whose lower sides flare out to a
+  waist above the tracks and whose upper sides slope back in, a long
+  tapered hood, a rear plate overhanging at the top, the MG shield, and
+  interleaved road wheels. The Bosch headlight on the left fender is its
+  mirror-check marker. `meshbuild.loft_rings` lofts through explicit 3D
+  rings, for sections with slanted end plates.
+
+### Fixed
+
+- `running_gear.bogie_row` and `bogie_housings` still labelled their `+X`
+  parts `_r`, missed in the ADR-007 pass.
+
 ### Changed
 
 - **Jeep rear interior squared off**, after a photograph of a restored MB:

@@ -5,13 +5,14 @@ assets** and the pipeline that builds them. There is no game code yet.
 
 ## Overview
 
-Five vehicles, built procedurally in Blender and shipped in two forms:
+Six vehicles, built procedurally in Blender and shipped in two forms:
 
 | Vehicle | Faction | Size (W x H x L) | Triangles | Nodes |
 |---------|---------|------------------|-----------|-------|
 | Sherman Firefly VC | British | 2.72 x 2.81 x 7.80 m | 2074 | hull + turret |
 | Willys MB Jeep | British | 1.58 x 1.39 x 3.30 m | 1478 | hull |
 | Bedford QLD 3-ton 4x4 lorry | British | 2.26 x 2.99 x 5.85 m | 1612 | hull |
+| Sd.Kfz. 251/1 Ausf. D half-track | German | 2.16 x 2.15 x 5.74 m | 1040 | hull |
 | Panzer IV Ausf. H | German | 3.38 x 2.55 x 7.02 m | 1936 | hull |
 | Hawker Typhoon Mk IB | RAF | 12.67 x 2.72 x 9.73 m | 3376 | hull |
 
@@ -179,8 +180,8 @@ same pixel size makes a Jeep the size of a Sherman.
 
 ## Status
 
-On branch `graphics/vehicle-assets`, unmerged. All five vehicles build and
-validate; 134 tests pass. Work is tracked in git-bug — see
+On branch `graphics/vehicle-assets`, unmerged. All six vehicles build and
+validate; 158 tests pass. Work is tracked in git-bug — see
 [the git-bug workflow](docs/git-bug-workflow.md).
 
 An accuracy pass is **done** for the shapes. The governing rule for it came out of
@@ -189,7 +190,7 @@ review and is worth repeating, because it overrides earlier decisions:
 > A simple shape still has to be recognisable to someone who knows the
 > original, so it must carry the distinctive characteristics of the design.
 
-Where that conflicts with a legibility tweak, accuracy wins. All five
+Where that conflicts with a legibility tweak, accuracy wins. All six
 vehicles have now been measured against reference drawings and checked with
 `tools/overlay_reference.py`.
 
@@ -199,6 +200,7 @@ vehicles have now been measured against reference drawings and checked with
 | Hawker Typhoon | Re-measured against a three-view. Oval fuselage, faired radiator, larger forward-facing spinner, wing and tailplane moved forward about 0.8 m, rounded tips. |
 | Bedford lorry | Rebuilt as a QLD (it was an OY). Forward-control cab, square green tilt, no star. |
 | Panzer IV | Re-measured against two Ausf. H drawings. Hull and superstructure set between the tracks with track guards; Schürzen on rails and brackets; turret Schürzen wrap the turret. |
+| Sd.Kfz. 251/1 | New, built from a side view and a four-view in a saved blog post. Faceted open-topped hull, tapered hood, MG shield, interleaved road wheels. The drawings are only 400 px wide. |
 | Willys Jeep | Re-measured against a four-view. Windscreen folded flat on the bonnet, body raised to its true height, tub wider than the tyres, star-in-circle on the bonnet, steering wheel on the left. |
 
 Decisions already taken, so they are not reopened by accident:

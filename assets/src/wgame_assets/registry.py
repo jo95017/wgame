@@ -135,6 +135,26 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         notes="Schuerzen side skirts make the plan view a distinctly slab-sided rectangle.",
     ),
     VehicleSpec(
+        key="sdkfz251",
+        display_name="Sd.Kfz. 251/1 Ausf. D half-track",
+        faction="german",
+        length=5.80,
+        width=2.16,      # 2.1 m printed for the hull; the waist and fenders measure 2.16
+        # Measured over the MG shield. The printed 1.75 m is the hull, which
+        # the side view measures at 1.77 m.
+        height=2.15,
+        triangle_budget=3000,
+        module="sdkfz251",
+        # The Bosch headlight, on the left front fender only on the late
+        # Ausf. D, is the only part in glass.
+        chirality_material="glass",
+        chirality_side="port",
+        notes=(
+            "Open-topped, faceted hull on a half-track. The only German soft "
+            "target in the set, and the only half-track."
+        ),
+    ),
+    VehicleSpec(
         key="typhoon",
         display_name="Hawker Typhoon Mk IB",
         faction="raf",
