@@ -85,22 +85,29 @@ RETURN_ROLLER_Y = (-1.50, -0.55, 0.45, 1.45)
 # hanger rail carried by brackets from the superstructure side. Without the
 # rail and brackets they read as panels floating beside the tank.
 #
-# Not a rectangle. The top edge is chamfered down at both ends, and a short
-# front panel angles in toward the front of the track guard: the outline
-# that makes a Schuerzen-hung Panzer IV recognisable in side view. Given as a
-# plan-view path of (x, y, bottom, top), for the +X side.
+# Not a rectangle. The skirts hang low, their bottom edge level with the top
+# of the road wheels, just clearing them; all four corners are chamfered, the
+# lower ones rising steeply toward each end; and a short front panel angles
+# in toward the front of the track guard. That outline is what makes a
+# Schuerzen-hung Panzer IV recognisable in side view. An earlier version
+# stopped them at 0.75 m, a misreading of the drawing that left the whole
+# lower band missing. Given as a plan-view path of (x, y, bottom, top), for
+# the +X side.
 SKIRT_X = 1.665
 SKIRT_THICKNESS = 0.05
 SKIRT_RAIL_Z = 1.65
 SKIRT_PATH = (
-    (1.45, -2.68, 0.82, 1.26),     # the angled front panel's leading edge
-    (SKIRT_X, -2.38, 0.75, 1.53),
-    (SKIRT_X, -1.67, 0.75, 1.69),
-    (SKIRT_X, 1.97, 0.75, 1.69),
-    (SKIRT_X, 2.46, 0.75, 1.53),
+    (1.45, -2.67, 1.00, 1.26),     # the angled front panel's leading edge
+    (SKIRT_X, -2.37, 0.75, 1.53),
+    (SKIRT_X, -1.73, 0.51, 1.64),
+    (SKIRT_X, -1.02, 0.51, 1.70),
+    (SKIRT_X, 1.23, 0.51, 1.70),
+    (SKIRT_X, 1.90, 0.51, 1.59),
+    (SKIRT_X, 2.46, 0.80, 1.50),
 )
-SKIRT_RAIL_Y = (-1.67, 1.97)
-SKIRT_BRACKET_Y = (-1.50, -0.50, 0.70, 1.80)
+# The rail stops where the chamfered top edge drops below it.
+SKIRT_RAIL_Y = (-1.60, 1.60)
+SKIRT_BRACKET_Y = (-1.40, -0.45, 0.60, 1.50)
 
 TURRET_FRONT_Y = -1.00
 TURRET_REAR_Y = 0.97

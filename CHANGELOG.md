@@ -4,6 +4,9 @@
 
 ### Changed
 
+- **Panzer IV skirts hang to the top of the road wheels**, at 0.51 m, and
+  are chamfered at all four corners. They had stopped at 0.75 m, a
+  misreading of the drawing that left their whole lower band missing.
 - **Panzer IV Schuerzen shaped as drawn.** The hull skirts' top edge is
   chamfered down at both ends and a front panel angles in toward the track
   guard; the turret skirt wraps the whole turret, closing in to the turret
