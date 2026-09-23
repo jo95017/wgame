@@ -51,11 +51,21 @@ HULL_REAR_Y = 3.135
 HULL_WIDTH = 2.62
 HULL_FLOOR_Z = 0.52
 HULL_ROOF_Z = 1.83
-# The engine deck runs almost to the tail. An earlier version turned back at
-# 2.55 m down to 1.38 m, which put a chamfer across the whole rear quarter of
-# the tank and read as a wedge-shaped stern the real vehicle does not have.
-ENGINE_DECK_END_Y = 2.86
-REAR_PLATE_TOP_Z = 1.62
+# The hull top is flat over the fighting compartment and then slopes DOWN
+# toward the tail. That rearward slope is a real and quite visible part of a
+# Sherman's side profile.
+#
+# It was flat here for two rounds, justified by a comment claiming the slope
+# was "about 80 mm over two and a half metres, invisible at any supported
+# zoom". Both halves of that were wrong: the 80 mm was asserted from memory
+# and never checked, and "invisible at this zoom" is the wrong test anyway.
+# The rule for this set is that the shape must be recognisable to someone who
+# knows the original, and a flat deck was one of the things making this hull
+# read as a box.
+DECK_BREAK_Y = 0.90           # where the flat compartment roof gives way
+ENGINE_DECK_END_Y = 2.90
+ENGINE_DECK_END_Z = 1.42
+REAR_PLATE_TOP_Z = 1.35
 
 # The glacis, as the two points its sloped face runs between. Everything that
 # sits on the front plate is positioned along this line rather than guessed.
@@ -114,19 +124,40 @@ MUZZLE_BRAKE_LENGTH = 0.32
 STAR_RADIUS = 0.55
 
 
+def engine_deck_slope() -> tuple[tuple[float, float], tuple[float, float]]:
+    """The sloping engine deck, as the two ``(y, z)`` points it runs between.
+
+    Exported because anything placed on the deck has to follow it: a marking
+    or a stowage box positioned at a fixed height would float off the back or
+    sink into the front.
+    """
+    return (DECK_BREAK_Y, HULL_ROOF_Z), (ENGINE_DECK_END_Y, ENGINE_DECK_END_Z)
+
+
+def deck_height(y: float) -> float:
+    """Height of the hull top at a station along the vehicle."""
+    if y <= DECK_BREAK_Y:
+        return HULL_ROOF_Z
+    if y >= ENGINE_DECK_END_Y:
+        return ENGINE_DECK_END_Z
+    travel = (y - DECK_BREAK_Y) / (ENGINE_DECK_END_Y - DECK_BREAK_Y)
+    return HULL_ROOF_Z + (ENGINE_DECK_END_Z - HULL_ROOF_Z) * travel
+
+
 def _hull_profile() -> list[tuple[float, float]]:
-    """The hull's side outline: a trapezoid, not a rectangle.
+    """The hull's side outline.
 
     Read from the bottom of the glacis: up the sloped front plate, back along
-    the flat deck, down the sloped tail, then forward along the floor. The
-    floor sits below the track top and is hidden behind the tracks in any
-    side view, which is correct and saves modelling a separate narrower lower
-    hull that nobody can see.
+    the flat compartment roof, down the sloping engine deck, down the rear
+    plate, then forward along the floor. The floor sits below the track top
+    and is hidden behind the tracks in any side view, which is correct and
+    saves modelling a separate narrower lower hull that nobody can see.
     """
     return [
         GLACIS_BOTTOM,
         GLACIS_TOP,
-        (ENGINE_DECK_END_Y, HULL_ROOF_Z),
+        (DECK_BREAK_Y, HULL_ROOF_Z),
+        (ENGINE_DECK_END_Y, ENGINE_DECK_END_Z),
         (HULL_REAR_Y, REAR_PLATE_TOP_Z),
         (HULL_REAR_Y, HULL_FLOOR_Z),
         (GLACIS_BOTTOM[0], HULL_FLOOR_Z),
@@ -302,6 +333,7 @@ def _build_gun() -> list[bpy.types.Object]:
 def _build_stowage() -> list[bpy.types.Object]:
     """Stowage, exhaust and the recognition star."""
     parts: list[bpy.types.Object] = []
+    slope_start, slope_end = engine_deck_slope()
 
     # No canvas roll on the turret. It was there to pull a second light mark
     # away from the recognition star, but with the separate bustle removed the
@@ -311,15 +343,25 @@ def _build_stowage() -> list[bpy.types.Object]:
     # Flanking the star on the rear deck rather than sitting just behind the
     # counterweight, where in side view they stacked against it and turned
     # the turret's one clean block back into a pile of boxes.
+    # Stowage boxes lie ON the sloping deck rather than being axis-aligned
+    # boxes placed at its average height, which left them dug in at the front
+    # edge and floating at the back.
+    stow_profile = meshbuild.slope_plate_profile(
+        slope_start, slope_end, position=0.575, half_length=0.33, thickness=0.26
+    )
     for index, x in enumerate((-1.00, 1.00)):
-        stow = meshbuild.box(f"stowage_{index}", (0.50, 0.66, 0.26), (x, 2.05, HULL_ROOF_Z + 0.13))
+        stow = meshbuild.extrude_profile(f"stowage_{index}", stow_profile, 0.50, x_center=x)
         meshbuild.bevel(stow, width=0.03, segments=2)
         parts.append(assign(stow, palette.BRITISH_OLIVE_DUSTY))
 
-    exhaust = meshbuild.box("exhaust", (0.95, 0.20, 0.26), (0.0, 3.05, 1.05))
+    exhaust = meshbuild.box("exhaust", (0.95, 0.20, 0.26), (0.0, 3.05, 1.00))
     parts.append(assign(exhaust, palette.EXHAUST_RUST))
 
-    star = markings.star("star", STAR_RADIUS, HULL_ROOF_Z, center=(0.0, 2.10))
+    # The star lies on the engine deck, which now slopes, so it is projected
+    # onto that slope rather than drawn at one fixed height.
+    star = markings.star_on_slope(
+        "star", STAR_RADIUS, center=(0.0, 2.10), slope_start=slope_start, slope_end=slope_end
+    )
     parts.append(assign(star, palette.MARKING_WHITE))
 
     return parts

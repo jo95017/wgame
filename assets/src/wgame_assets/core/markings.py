@@ -64,6 +64,82 @@ def flat_shape(
     return meshbuild.mesh_from_pydata(name, verts, faces)
 
 
+def shape_on_slope(
+    name: str,
+    outline: list[tuple[float, float]],
+    *,
+    center: tuple[float, float],
+    slope_start: tuple[float, float],
+    slope_end: tuple[float, float],
+    lift: float = DECAL_LIFT,
+) -> "meshbuild.bpy.types.Object":
+    """Lay a polygon on a surface that slopes along ``Y``.
+
+    :func:`flat_shape` only works on horizontal planes, which was fine while
+    every deck was flat. A Sherman's engine deck slopes down toward the tail,
+    and a horizontal marking laid on it either floats off the back or sinks
+    into the front.
+
+    Each outline point takes its height from its own ``y``, interpolated
+    along the slope, and the polygon is lifted along the surface normal
+    rather than straight up, so it stands the same distance proud everywhere.
+
+    The result is very slightly foreshortened along ``Y``, because it is
+    projected onto the slope rather than drawn in the slope's own plane.
+    That is under two percent at the angles involved, and it is also what a
+    stencil sprayed on a sloping plate looks like from above.
+
+    Args:
+        slope_start: ``(y, z)`` at the forward, higher end of the surface.
+        slope_end: ``(y, z)`` at the rearward, lower end.
+
+    Raises:
+        ValueError: if the slope has no extent along ``Y``, or the outline
+            has fewer than three points.
+    """
+    if len(outline) < 3:
+        raise ValueError(f"{name}: an outline needs at least 3 points, got {len(outline)}")
+
+    run_y = slope_end[0] - slope_start[0]
+    run_z = slope_end[1] - slope_start[1]
+    if abs(run_y) < 1e-9:
+        raise ValueError(f"{name}: the slope must have some extent along Y")
+
+    gradient = run_z / run_y
+    length = math.hypot(run_y, run_z)
+    normal = (-run_z / length, run_y / length)
+
+    cx, cy = center
+    verts: list[tuple[float, float, float]] = []
+    for offset_x, offset_y in [(0.0, 0.0)] + list(outline):
+        y = cy + offset_y
+        z = slope_start[1] + (y - slope_start[0]) * gradient
+        verts.append((cx + offset_x, y + normal[0] * lift, z + normal[1] * lift))
+
+    faces = [[0, i + 1, ((i + 1) % len(outline)) + 1] for i in range(len(outline))]
+    return meshbuild.mesh_from_pydata(name, verts, faces)
+
+
+def star_outline(
+    radius: float, *, points: int = 5, rotation: float = 0.0
+) -> list[tuple[float, float]]:
+    """The outline of a regular star, centred on the origin.
+
+    Args:
+        radius: outer radius, point to centre.
+        rotation: extra rotation in degrees. Zero puts one point toward the
+            vehicle's nose, which is how they were actually painted.
+    """
+    inner = radius * _STAR_INNER_RATIO
+    outline: list[tuple[float, float]] = []
+    for index in range(points * 2):
+        # Start at -90 degrees so the first point aims along -Y, the nose.
+        angle = math.radians(rotation - 90.0) + math.pi * index / points
+        distance = radius if index % 2 == 0 else inner
+        outline.append((math.cos(angle) * distance, math.sin(angle) * distance))
+    return outline
+
+
 def star(
     name: str,
     radius: float,
@@ -73,22 +149,33 @@ def star(
     points: int = 5,
     rotation: float = 0.0,
 ) -> "meshbuild.bpy.types.Object":
-    """The Allied white star, flat on a horizontal surface.
+    """The Allied white star, flat on a horizontal surface."""
+    return flat_shape(
+        name,
+        star_outline(radius, points=points, rotation=rotation),
+        z + DECAL_LIFT,
+        center=center,
+    )
 
-    Args:
-        radius: outer radius, point to centre.
-        z: height of the surface it lies on; the lift is added here.
-        rotation: extra rotation in degrees. Zero puts one point toward the
-            vehicle's nose, which is how they were actually painted.
-    """
-    inner = radius * _STAR_INNER_RATIO
-    outline: list[tuple[float, float]] = []
-    for index in range(points * 2):
-        # Start at -90 degrees so the first point aims along -Y, the nose.
-        angle = math.radians(rotation - 90.0) + math.pi * index / points
-        r = radius if index % 2 == 0 else inner
-        outline.append((math.cos(angle) * r, math.sin(angle) * r))
-    return flat_shape(name, outline, z + DECAL_LIFT, center=center)
+
+def star_on_slope(
+    name: str,
+    radius: float,
+    *,
+    center: tuple[float, float],
+    slope_start: tuple[float, float],
+    slope_end: tuple[float, float],
+    points: int = 5,
+    rotation: float = 0.0,
+) -> "meshbuild.bpy.types.Object":
+    """The Allied white star, laid on a deck that slopes along ``Y``."""
+    return shape_on_slope(
+        name,
+        star_outline(radius, points=points, rotation=rotation),
+        center=center,
+        slope_start=slope_start,
+        slope_end=slope_end,
+    )
 
 
 def cross_outline(arm_length: float, arm_width: float) -> list[tuple[float, float]]:

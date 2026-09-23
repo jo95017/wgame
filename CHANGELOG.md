@@ -28,6 +28,24 @@ Where that conflicts with a legibility tweak, accuracy wins.
   radiator and the fin tip.
 - Sherman recorded width corrected from 2.72 m to 2.67 m, since sandshields
   are not modelled.
+- **Sherman engine deck now slopes down toward the tail**, which is a real and
+  visible part of the side profile. It had been flat for two rounds, justified
+  by a comment claiming the slope was "about 80 mm over two and a half metres,
+  invisible at any supported zoom". The figure was asserted from memory and
+  never checked, and "invisible at this zoom" is the wrong test: the rule is
+  that the shape must be recognisable to someone who knows the original.
+
+### Added
+
+- ``markings.shape_on_slope`` and ``star_on_slope``, for markings on a
+  surface that slopes along the vehicle's length. The recognition star sits
+  on the Sherman's engine deck, so sloping that deck meant the star had to be
+  projected onto it rather than drawn at a fixed height. Stowage boxes now
+  use ``meshbuild.slope_plate_profile`` for the same reason.
+- ``tools/view_model.py``, which opens built ``.glb`` files in Blender's GUI.
+  The preview renders cannot answer "is that actually attached" or "what is
+  going on round the back", which is what produced several of the corrections
+  in this pass. macOS Quick Look does not preview glTF.
 
 ### Fixed
 
