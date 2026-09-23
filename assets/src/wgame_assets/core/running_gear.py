@@ -16,6 +16,7 @@ up from a three-quarter view, which is a row of round shadows along the side.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
 import bpy
@@ -64,6 +65,65 @@ def track_profile(
         (front_y + ground_inset, 0.0),
         (front_y + ground_inset * 0.45, ground_inset * 0.42),
     ]
+
+
+def rounded_track_profile(
+    *,
+    front_y: float,
+    rear_y: float,
+    top_z: float,
+    front_radius: float,
+    rear_radius: float,
+    ground_front_y: float,
+    ground_rear_y: float,
+    segments: int = 16,
+) -> Profile:
+    """The side outline of a track run wrapped round a sprocket and an idler.
+
+    A tank's track is squared off by its sloped runs; a half-track's is not.
+    Its ends wrap round a large sprocket and idler clear of the ground, so the
+    run reads as round-ended. The outline is the convex hull of those two
+    wheels and the flat ground contact patch between ``ground_front_y`` and
+    ``ground_rear_y``, both wheels touching the top run at ``top_z``.
+
+    Raises:
+        ValueError: if the ends are out of order, a radius will not fit under
+            the top run, or the ground patch is not inside the run.
+    """
+    if front_y >= rear_y:
+        raise ValueError(f"front_y ({front_y}) must be less than rear_y ({rear_y})")
+    for radius in (front_radius, rear_radius):
+        if not 0.0 < radius <= top_z / 2.0:
+            raise ValueError(f"radius {radius} must be positive and at most half of top_z ({top_z})")
+    if not front_y < ground_front_y < ground_rear_y < rear_y:
+        raise ValueError("the ground patch must lie inside the run, front to rear")
+
+    points: list[tuple[float, float]] = [(ground_front_y, 0.0), (ground_rear_y, 0.0)]
+    for centre_y, radius in ((front_y + front_radius, front_radius), (rear_y - rear_radius, rear_radius)):
+        centre_z = top_z - radius
+        for step in range(segments):
+            angle = 2.0 * math.pi * step / segments
+            points.append((centre_y + radius * math.cos(angle), centre_z + radius * math.sin(angle)))
+    return _convex_hull(points)
+
+
+def _convex_hull(points: Sequence[tuple[float, float]]) -> Profile:
+    """The convex hull of 2D points, anticlockwise, by Andrew's monotone chain."""
+    ordered = sorted(set(points))
+
+    def cross(o, a, b) -> float:
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def half(sequence) -> list[tuple[float, float]]:
+        chain: list[tuple[float, float]] = []
+        for point in sequence:
+            while len(chain) >= 2 and cross(chain[-2], chain[-1], point) <= 1e-12:
+                chain.pop()
+            chain.append(point)
+        return chain
+
+    lower, upper = half(ordered), half(reversed(ordered))
+    return lower[:-1] + upper[:-1]
 
 
 def track_pair(

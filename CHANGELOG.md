@@ -22,6 +22,16 @@
 
 ### Changed
 
+- **Sd.Kfz. 251 lower hull and running gear.** Seen from the front, the
+  wheels and tracks hung from nothing. The nose now comes down to 0.45 m
+  between the front wheels, as the front view shows. A front axle and the
+  down-turned fender fronts are added, and a lower hull under the
+  compartment has vertical sides down to 0.30 m, as the rear view shows. It
+  also has a shelf out to each track's inner face. The track ends are
+  rounded round the sprocket and idler by the new
+  `running_gear.rounded_track_profile`. Road wheels are a muddy
+  dunkelgelb (`GERMAN_RUNNING_GEAR`, provisional) instead of pale dusty
+  dunkelgelb against dark track.
 - **Jeep rear interior squared off**, after a photograph of a restored MB:
   each rear wheel sits inside a flat-topped box along the side of the tub,
   with a rear bench seat between the pair. The floor runs full width only

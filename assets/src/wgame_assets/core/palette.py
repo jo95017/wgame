@@ -161,6 +161,10 @@ BRITISH_TILT_GREEN = Swatch("british_tilt_green", "#98a070", roughness=0.95)
 # revisited as a whole once the shapes settle.
 GERMAN_DUNKELGELB = Swatch("german_dunkelgelb", "#bfa05e", roughness=0.86)
 GERMAN_DUNKELGELB_DUSTY = Swatch("german_dunkelgelb_dusty", "#bda775", roughness=0.92)
+# Road wheels and suspension: dunkelgelb under road dirt. Close enough to the
+# hull and the track that the running gear reads as one muddy mass rather
+# than a row of bright discs. Provisional, with the rest of the palette.
+GERMAN_RUNNING_GEAR = Swatch("german_running_gear", "#7d6f52", roughness=0.94)
 GERMAN_CAMO_GREEN = Swatch("german_camo_green", "#8a8a52", roughness=0.86)
 GERMAN_CAMO_BROWN = Swatch("german_camo_brown", "#9a7449", roughness=0.86)
 
@@ -201,7 +205,7 @@ GERMAN_SWATCHES = (GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY)
 
 ALL_SWATCHES: tuple[Swatch, ...] = (
     BRITISH_OLIVE, BRITISH_OLIVE_TURRET, BRITISH_OLIVE_DUSTY, BRITISH_OLIVE_DARK, BRITISH_TILT_GREEN,
-    GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY, GERMAN_CAMO_GREEN, GERMAN_CAMO_BROWN,
+    GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY, GERMAN_RUNNING_GEAR, GERMAN_CAMO_GREEN, GERMAN_CAMO_BROWN,
     RAF_DARK_GREEN, RAF_OCEAN_GREY, RAF_MEDIUM_SEA_GREY,
     TRACK_STEEL, RUBBER, GUN_STEEL, EXHAUST_RUST, GLASS, PROP_BLADE,
     MARKING_WHITE, MARKING_BLACK, MARKING_RED, MARKING_BLUE,

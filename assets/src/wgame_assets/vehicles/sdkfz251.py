@@ -58,9 +58,11 @@ REAR_FOOT_Y = 2.31                # ...and steps in to here at the floor
 # --- the engine hood --------------------------------------------------------
 #
 # From the compartment forward to the nose, narrowing and dropping. Sections
-# as (half-width, height) pairs: foot, shoulder, deck edge.
-HOOD_REAR = ((0.87, 0.98), (0.87, 1.30), (0.75, 1.54))
-HOOD_NOSE = ((0.48, 0.69), (0.55, 1.05), (0.45, 1.25))
+# as (half-width, height) pairs from the belly up: foot, belly side, shoulder,
+# upper shoulder, deck edge. The front view shows the armoured nose coming
+# down to 0.45 m between the front wheels, below their axle.
+HOOD_REAR = ((0.55, 0.35), (0.55, 0.80), (0.87, 0.98), (0.87, 1.30), (0.75, 1.54))
+HOOD_NOSE = ((0.40, 0.45), (0.47, 0.72), (0.54, 1.01), (0.55, 1.05), (0.45, 1.25))
 NOSE_Y = -2.74                    # the nose plate
 NOSE_TOP_Y = -2.58                # where the deck meets it
 
@@ -72,12 +74,25 @@ FRONT_WHEEL_X = 0.88
 FRONT_WHEEL_WIDTH = 0.22
 
 FENDER = (0.55, 1.08, -2.85, -1.60, 0.98)   # inner x, outer x, front y, rear y, top z
+FENDER_LIP_Z = 0.72               # the fender's front edge turns down to here
+
+# The lower hull under the compartment, between the tracks: vertical sides
+# down to the belly plate, as the rear view shows, with a shelf out to each
+# track's inner face standing for the suspension that carries it.
+BELLY_HALF_WIDTH = 0.55
+BELLY_Z = 0.30
+SHELF_Z = (0.55, 0.88)
 
 TRACK_X = 0.83
 TRACK_WIDTH = 0.28
 TRACK_FRONT_Y = -1.47             # round the drive sprocket
 TRACK_REAR_Y = 2.00               # round the idler
 TRACK_TOP_Z = 0.77
+# The run wraps round a sprocket at the front and an idler at the rear, both
+# clear of the ground, so its ends are round rather than pointed.
+SPROCKET_RADIUS = 0.33
+IDLER_RADIUS = 0.32
+TRACK_GROUND = (-0.85, 1.40)      # the flat ground contact patch
 
 ROAD_WHEEL_RADIUS = 0.28
 # The large road wheels overlap in two rows; the outer row is proud of the
@@ -182,6 +197,23 @@ def _compartment() -> list[bpy.types.Object]:
     )
     parts.append(assign(tub, palette.GERMAN_DUNKELGELB))
 
+    # The lower hull between the tracks, from the hood back to the foot of
+    # the rear plate. The shelf reaches each track's inner face, so nothing
+    # hangs unattached when the vehicle is seen from the front or rear.
+    shelf_x = TRACK_X - TRACK_WIDTH / 2.0
+    belly_side = [
+        (BELLY_HALF_WIDTH, BELLY_Z),
+        (BELLY_HALF_WIDTH, SHELF_Z[0]),
+        (shelf_x, SHELF_Z[0]),
+        (shelf_x, SHELF_Z[1]),
+    ]
+    belly_section = [*belly_side, *((-x, z) for x, z in reversed(belly_side))]
+    belly = meshbuild.loft_rings(
+        "belly",
+        [[(x, y, z) for x, z in belly_section] for y in (COMPARTMENT_FRONT_Y, REAR_FOOT_Y)],
+    )
+    parts.append(assign(belly, palette.GERMAN_DUNKELGELB))
+
     # Front and rear plates, each a thin slab of the full outer section.
     for name, place, inward in (("front_plate", _front_y, WALL), ("rear_plate", _rear_y, -WALL)):
         plate = meshbuild.loft_rings(
@@ -265,6 +297,13 @@ def _hood() -> list[bpy.types.Object]:
         )
         parts.append(assign(fender, palette.GERMAN_DUNKELGELB))
 
+        lip = meshbuild.box(
+            f"fender_lip_{side}",
+            (outer_x - inner_x, 0.04, top_z - FENDER_LIP_Z),
+            (sign * (inner_x + outer_x) / 2.0, front_y + 0.02, (top_z + FENDER_LIP_Z) / 2.0),
+        )
+        parts.append(assign(lip, palette.GERMAN_DUNKELGELB))
+
     # The one part in glass, so the mirror test can find it: the Bosch light
     # is on the left fender only.
     headlight = meshbuild.cylinder(
@@ -288,9 +327,17 @@ def _running_gear() -> list[bpy.types.Object]:
         meshbuild.shade_smooth(wheel)
         parts.append(assign(wheel, palette.RUBBER))
 
-    profile = running_gear.track_profile(
+    # The front axle, which the wheels hang from and which runs under the nose.
+    axle_half = FRONT_WHEEL_X - FRONT_WHEEL_WIDTH / 2.0
+    axle = meshbuild.box(
+        "front_axle", (2.0 * axle_half, 0.10, 0.10), (0.0, FRONT_WHEEL_Y, FRONT_WHEEL_RADIUS - 0.02)
+    )
+    parts.append(assign(axle, palette.GERMAN_RUNNING_GEAR))
+
+    profile = running_gear.rounded_track_profile(
         front_y=TRACK_FRONT_Y, rear_y=TRACK_REAR_Y, top_z=TRACK_TOP_Z,
-        nose_radius=0.42, ground_inset=0.45,
+        front_radius=SPROCKET_RADIUS, rear_radius=IDLER_RADIUS,
+        ground_front_y=TRACK_GROUND[0], ground_rear_y=TRACK_GROUND[1],
     )
     for track in running_gear.track_pair("track", profile, width=TRACK_WIDTH, x_center=TRACK_X):
         parts.append(assign(track, palette.TRACK_STEEL))
@@ -304,7 +351,7 @@ def _running_gear() -> list[bpy.types.Object]:
             f"road_wheel_{row}", y_positions=positions, x_face=x_face,
             wheel_radius=ROAD_WHEEL_RADIUS, wheel_width=0.05, z=0.42,
         ):
-            parts.append(assign(meshbuild.shade_smooth(wheel), palette.GERMAN_DUNKELGELB_DUSTY))
+            parts.append(assign(meshbuild.shade_smooth(wheel), palette.GERMAN_RUNNING_GEAR))
 
     return parts
 
