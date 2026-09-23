@@ -1,6 +1,7 @@
 # ADR-002: Vehicles are built nose along Blender -Y, so they export facing glTF +Z
 
 **Date:** 2026-09-22
+**Superseded in part by:** [ADR-007](ADR-007-plus-x-is-port.md). The `+X` row's "right" is wrong; `+X` is the vehicle's left.
 
 ## Context
 

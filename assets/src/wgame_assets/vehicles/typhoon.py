@@ -117,7 +117,7 @@ def _chord_scale(x: float) -> float:
 
 
 def _wing_segment(name: str, inner_x: float, outer_x: float) -> bpy.types.Object:
-    """One spanwise slice of the starboard wing, at the correct local chord."""
+    """One spanwise slice of the port wing, at the correct local chord."""
     segment = meshbuild.extrude_profile(
         name,
         _aerofoil(),
@@ -221,12 +221,12 @@ def _wings() -> list[bpy.types.Object]:
     segments.append(("wing_outer", stripe_outer_x, WING_HALF_SPAN, palette.RAF_DARK_GREEN))
 
     for name, inner_x, outer_x, swatch in segments:
-        starboard = _wing_segment(f"{name}_r", inner_x, outer_x)
-        meshbuild.shade_smooth(starboard, angle=42.0)
-        parts.append(assign(starboard, swatch))
-
-        port = meshbuild.mirror_x(starboard, f"{name}_l")
+        port = _wing_segment(f"{name}_l", inner_x, outer_x)
+        meshbuild.shade_smooth(port, angle=42.0)
         parts.append(assign(port, swatch))
+
+        starboard = meshbuild.mirror_x(port, f"{name}_r")
+        parts.append(assign(starboard, swatch))
 
     return parts
 
@@ -236,8 +236,8 @@ def _tail() -> list[bpy.types.Object]:
 
     The tailplanes are mirrored rather than built at a negated ``x_center``.
     That is not a style preference: ``scale_end`` always applies at the +X
-    cap of an extrusion, which is the OUTBOARD end to starboard and the
-    INBOARD end to port, so building the port surface directly tapered it
+    cap of an extrusion, which is the OUTBOARD end to port and the INBOARD
+    end to starboard, so building the starboard surface directly tapered it
     toward the fuselage and produced a visibly reversed tailplane.
     """
     parts: list[bpy.types.Object] = []
@@ -263,15 +263,15 @@ def _tail() -> list[bpy.types.Object]:
             (0.72, -0.07), (0.40, -0.10), (0.14, -0.07),
         )
     ]
-    starboard = meshbuild.extrude_profile(
-        "tailplane_r", tail_chord, 2.10, x_center=1.05, scale_end=0.58
+    port = meshbuild.extrude_profile(
+        "tailplane_l", tail_chord, 2.10, x_center=1.05, scale_end=0.58
     )
-    meshbuild.translate(starboard, (0.0, 3.72 - 0.47, 2.22))
-    meshbuild.shade_smooth(starboard, angle=42.0)
-    parts.append(assign(starboard, palette.RAF_DARK_GREEN))
-
-    port = meshbuild.mirror_x(starboard, "tailplane_l")
+    meshbuild.translate(port, (0.0, 3.72 - 0.47, 2.22))
+    meshbuild.shade_smooth(port, angle=42.0)
     parts.append(assign(port, palette.RAF_DARK_GREEN))
+
+    starboard = meshbuild.mirror_x(port, "tailplane_r")
+    parts.append(assign(starboard, palette.RAF_DARK_GREEN))
 
     return parts
 
@@ -300,7 +300,7 @@ def _rockets() -> list[bpy.types.Object]:
     """
     parts: list[bpy.types.Object] = []
     for index, x in enumerate(ROCKET_STATIONS_X):
-        for side, sign in (("r", 1.0), ("l", -1.0)):
+        for side, sign in (("l", 1.0), ("r", -1.0)):
             # Shortened and moved forward: with the taper now pivoting on the
             # leading edge, the wing's trailing edge sweeps a long way forward
             # outboard, and the old 1.30 m rail at y = -1.30 stuck out behind
@@ -330,7 +330,7 @@ def _rockets() -> list[bpy.types.Object]:
 def _roundels() -> list[bpy.types.Object]:
     """RAF roundels on the wing upper surfaces, outboard of the stripes."""
     parts: list[bpy.types.Object] = []
-    for side, sign in (("r", 1.0), ("l", -1.0)):
+    for side, sign in (("l", 1.0), ("r", -1.0)):
         x = sign * ROUNDEL_X
         scale = _chord_scale(abs(x))
         surface_z = WING_Z + 0.22 * scale

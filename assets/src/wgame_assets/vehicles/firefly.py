@@ -320,18 +320,20 @@ def _build_turret() -> list[bpy.types.Object]:
     meshbuild.bevel(counterweight, width=0.03, segments=2)
     parts.append(assign(counterweight, palette.BRITISH_OLIVE_TURRET))
 
-    # The commander's cupola is offset to starboard and the loader's hatch to
-    # port. That asymmetry is real, and it is also the only feature that lets
-    # a test tell a correctly built vehicle from a mirrored one.
+    # The commander's cupola is offset to starboard (-X) and the loader's
+    # hatch to port (+X), as the plan view shows. That asymmetry is real, and
+    # it is also the only feature that lets a test tell a correctly built
+    # vehicle from a mirrored one. Both were once on the wrong side, placed
+    # under the mistaken belief that +X was starboard.
     cupola = meshbuild.cylinder(
-        "cupola", 0.30, 0.16, center=(0.42, -0.55, TURRET_ROOF_Z + 0.08), axis="Z", segments=14
+        "cupola", 0.30, 0.16, center=(-0.42, -0.55, TURRET_ROOF_Z + 0.08), axis="Z", segments=14
     )
     meshbuild.shade_smooth(cupola, angle=50.0)
     parts.append(assign(cupola, palette.BRITISH_OLIVE_TURRET))
 
     hatch = meshbuild.cylinder(
         "loader_hatch", 0.24, 0.07,
-        center=(-0.40, -0.50, TURRET_ROOF_Z + 0.035), axis="Z", segments=12,
+        center=(0.40, -0.50, TURRET_ROOF_Z + 0.035), axis="Z", segments=12,
     )
     meshbuild.shade_smooth(hatch, angle=50.0)
     parts.append(assign(hatch, palette.BRITISH_OLIVE_DARK))

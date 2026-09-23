@@ -13,3 +13,4 @@ For what a feature *does today*, see [the FDR index](../fdr/INDEX.md).
 | [ADR-004](ADR-004-faction-separation-by-luminance-direction.md) | Factions separate from the terrain in opposite luminance directions | 2026-09-22 |
 | [ADR-005](ADR-005-ship-both-models-and-sprite-atlases.md) | Ship both glTF models and pre-rendered sprite atlases | 2026-09-22 |
 | [ADR-006](ADR-006-vehicles-export-as-a-node-hierarchy.md) | Vehicles export as a small node hierarchy, not a single mesh | 2026-09-23 |
+| [ADR-007](ADR-007-plus-x-is-port.md) | +X is the vehicle's left (port) side; corrects ADR-002's label | 2026-09-23 |

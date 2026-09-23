@@ -210,15 +210,18 @@ def test_vehicle_is_not_mirrored(document: dict, spec: registry.VehicleSpec):
         "but no geometry uses that material"
     )
 
+    # glTF +X is the vehicle's LEFT: the specification defines "-X as right".
+    # This test had the two sides swapped until ADR-007, and so passed on a
+    # Firefly whose turret roof was mirrored.
     low, high = bounds.min[0], bounds.max[0]
     if spec.chirality_side == "port":
-        assert high < 0.0, (
+        assert low > 0.0, (
             f"{spec.key}: the {spec.chirality_material} part spans "
             f"x={low:.3f}..{high:.3f}, which is not entirely to port. "
             "The model looks mirrored."
         )
     else:
-        assert low > 0.0, (
+        assert high < 0.0, (
             f"{spec.key}: the {spec.chirality_material} part spans "
             f"x={low:.3f}..{high:.3f}, which is not entirely to starboard. "
             "The model looks mirrored."

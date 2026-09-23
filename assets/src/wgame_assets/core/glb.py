@@ -33,7 +33,10 @@ class GlbError(ValueError):
 
 @dataclass(frozen=True)
 class Bounds:
-    """An axis-aligned bounding box in glTF axes: +X right, +Y up, +Z forward."""
+    """An axis-aligned bounding box in glTF axes: +X left, +Y up, +Z forward.
+
+    The glTF specification: "+Y as up, +Z as forward, and -X as right".
+    """
 
     min: tuple[float, float, float]
     max: tuple[float, float, float]

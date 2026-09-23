@@ -6,9 +6,9 @@ ordinary WW2 vocabulary are not listed unless we use them in a specific way.
 ## Pipeline
 
 **Build frame** — the coordinate convention every vehicle is constructed in:
-`+X` right, `-Y` forward (the nose), `+Z` up, with `z = 0` at the ground the
+`+X` left (port), `-Y` forward (the nose), `+Z` up, with `z = 0` at the ground the
 wheels or tracks touch. Chosen so the export lands facing glTF `+Z`. See
-ADR-002.
+ADR-002, and ADR-007 for which side `+X` is.
 
 **Stage** — one independently runnable part of the build: `gltf`, `sprites` or
 `previews`. They differ in cost by two orders of magnitude, which is why they

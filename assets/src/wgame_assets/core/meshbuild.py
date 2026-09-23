@@ -3,9 +3,13 @@
 Every builder in this module works in the **build frame**, which is fixed for
 the whole project:
 
-* ``+X`` is the vehicle's right,
+* ``+X`` is the vehicle's LEFT (port),
 * ``-Y`` is the direction it faces,
 * ``+Z`` is up, with ``z = 0`` at the ground the wheels or tracks touch.
+
+Blender is right-handed, so facing ``-Y`` with ``+Z`` up puts the vehicle's
+right on ``-X``. This was documented the other way round until 2026-09-23,
+and the Firefly's turret roof was built mirrored as a result. See ADR-007.
 
 ``-Y`` looks like an odd choice for "forward" until you follow it through the
 export. It was measured, not guessed: Blender ``-Y`` maps to glTF ``+Z``, and

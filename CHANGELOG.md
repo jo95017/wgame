@@ -19,6 +19,17 @@ silhouette over the drawing.
   off about their mid-chord.
 - `reference/` is ignored by git. Several of the drawings are copyrighted.
 
+### Fixed
+
+- **`+X` is the vehicle's left, not its right.** The build frame faces `-Y`
+  with `+Z` up in a right-handed system, so its right is `-X`; the glTF
+  specification says the same ("-X as right"), and a render from `+X` shows
+  every vehicle's left side. The docs had it backwards, and so the
+  **Sherman Firefly's turret roof was mirrored**: its commander's cupola and
+  loader's hatch were each on the wrong side. `test_vehicle_is_not_mirrored`
+  used the same wrong convention and passed. Recorded in ADR-007, which
+  supersedes ADR-002's label for `+X`; object names now use `_l` for `+X`.
+
 ## 2026-09-23
 
 Accuracy pass, after review feedback. The governing rule for the asset set is

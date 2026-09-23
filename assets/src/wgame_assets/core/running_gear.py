@@ -73,10 +73,14 @@ def track_pair(
     width: float,
     x_center: float,
 ) -> list[bpy.types.Object]:
-    """The left and right track runs, mirrored about the centre line."""
-    right = meshbuild.extrude_profile(f"{name}_r", profile, width, x_center=x_center)
-    left = meshbuild.extrude_profile(f"{name}_l", profile, width, x_center=-x_center)
-    return [right, left]
+    """The left and right track runs, mirrored about the centre line.
+
+    ``+X`` is the vehicle's left in the build frame, so the run built at
+    ``+x_center`` is the left one.
+    """
+    left = meshbuild.extrude_profile(f"{name}_l", profile, width, x_center=x_center)
+    right = meshbuild.extrude_profile(f"{name}_r", profile, width, x_center=-x_center)
+    return [left, right]
 
 
 def bogie_row(

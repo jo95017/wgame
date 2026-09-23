@@ -68,7 +68,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         triangle_budget=4200,
         module="firefly",
         # The loader's hatch is the only part painted british_olive_dark, and
-        # it sits to port at x = -0.40. The commander's cupola is offset to
+        # it sits to port at x = +0.40. The commander's cupola is offset to
         # starboard opposite it.
         chirality_material="british_olive_dark",
         chirality_side="port",
