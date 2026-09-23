@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-09-23, evening
+
+### Changed
+
+- **Willys Jeep** measured against a four-view. The windscreen is folded
+  flat on the bonnet, as the plan view shows, instead of standing raised
+  with opaque glass; raised glass would have needed the alpha blending
+  ADR-003 rules out. The body was about 0.2 m too low: the bonnet is now at
+  1.07 m. The tub is 1.58 m wide, wider than the tyres, so the wheels are
+  hidden from above as on the real vehicle. Larger 0.72 m wheels on the
+  80 inch wheelbase, a doorless side cut-out, the spare wheel to starboard
+  and jerrycan to port on the tail, and the aerial star-in-circle on the
+  bonnet. The steering wheel, on the left, is its mirror-check marker.
+  Recorded height is now the folded-screen figure, 1.41 m.
+
 ## 2026-09-23, afternoon
 
 Measured against reference drawings. Four vehicles are now built from

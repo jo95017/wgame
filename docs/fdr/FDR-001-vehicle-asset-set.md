@@ -131,8 +131,7 @@ Typhoon's wing and tailplane were each 0.8 m too far aft, the Firefly's rear
 bogie 0.4 m, and the Bedford was a different model of lorry. The overlay
 showed each at a glance.
 **Tradeoff:** The drawings cannot be committed, since several are
-copyrighted, so a check can only be re-run on a machine that has them. The
-Jeep has no drawing yet and has not been checked this way.
+copyrighted, so a check can only be re-run on a machine that has them.
 
 ## Related
 

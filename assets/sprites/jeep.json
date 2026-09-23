@@ -12,8 +12,8 @@
   "rows": 4,
   "heading_count": 16,
   "heading_step_degrees": 22.5,
-  "world_extent_metres": 3.954354,
-  "metres_per_pixel": 0.0154467,
+  "world_extent_metres": 3.902028,
+  "metres_per_pixel": 0.0152423,
   "pivot": [
     128.0,
     128.0

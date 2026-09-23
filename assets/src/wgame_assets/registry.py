@@ -85,13 +85,17 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         faction="british",
         length=3.33,
         width=1.57,
-        # 1.62 m is the Willys MB with its windscreen raised and no canvas
-        # top fitted, which is the configuration modelled. The commonly
-        # quoted figures are 1.32 m folded and 1.83 m with the top up; this
-        # sits between them because the screen is up and the hood is not.
-        height=1.62,
+        # Measured from the model with the windscreen folded flat, which is
+        # the configuration modelled. The commonly quoted 1.32 m is the
+        # folded height to the body; the spare wheel standing on the tail
+        # rises above that, to 1.41 m in the reference drawing.
+        height=1.41,
         triangle_budget=2000,
         module="jeep",
+        # The steering wheel is the only part painted british_olive_dark,
+        # and the Willys MB is left-hand drive.
+        chirality_material="british_olive_dark",
+        chirality_side="port",
         notes=(
             "Kept at true scale rather than upscaled for legibility. It is "
             "supposed to read as small; the contrast against terrain does the "
