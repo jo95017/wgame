@@ -42,6 +42,10 @@ class VehicleSpec:
     # way to catch it automatically.
     chirality_material: str | None = None
     chirality_side: str = "port"
+    # The rigid groups this vehicle exports as, and therefore the glTF nodes
+    # the engine will see. Most vehicles are a single body; a tank adds a
+    # turret that traverses.
+    groups: tuple[str, ...] = ("hull",)
     notes: str = ""
 
     @property
@@ -68,6 +72,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         # starboard opposite it.
         chirality_material="british_olive_dark",
         chirality_side="port",
+        groups=("hull", "turret"),
         notes=(
             "The 17-pdr barrel is the identifying feature and is modelled at "
             "near-true length but exaggerated diameter, because a true-scale "

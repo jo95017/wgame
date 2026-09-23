@@ -25,6 +25,12 @@ Both representations are lit by one shared light rig, defined once in
 
 ## Consequences
 
+> **Note (2026-09-23):** this record stated that a vehicle exports as a
+> single mesh in a single node. That no longer holds: vehicles export as
+> a small node hierarchy so turrets can traverse. See
+> [ADR-006](ADR-006-vehicles-export-as-a-node-hierarchy.md). The rest of
+> this record, about shipping both models and sprites, stands.
+
 The engine side can choose later, or use both — live geometry for units near
 the camera, sprites for distant ones — without any new art.
 

@@ -35,9 +35,11 @@ what carries the identification and it costs nothing to keep honest.
 
 from __future__ import annotations
 
+import math
+
 import bpy
 
-from ..core import markings, meshbuild, palette, running_gear
+from ..core import assembly, markings, meshbuild, palette, running_gear
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
@@ -67,18 +69,18 @@ ENGINE_DECK_END_Y = 2.90
 ENGINE_DECK_END_Z = 1.42
 REAR_PLATE_TOP_Z = 1.35
 
-# The glacis, as the two points its sloped face runs between. Everything that
-# sits on the front plate is positioned along this line rather than guessed.
-GLACIS_BOTTOM = (-2.60, 1.00)
-GLACIS_TOP = (-1.70, HULL_ROOF_Z)
-
-# The cast final drive housing, modelled as a cylinder lying across the nose,
-# which is close to what the real three-piece casting is. Deliberately large
-# enough to still register at distance.
+# The cast final drive housing and the glacis are ONE continuous surface, not
+# a cylinder pushed through a flat plate. Modelling them separately left a
+# hard crease where the two intersected.
+#
+# So the nose is spliced into the hull's own outline as an arc, and the
+# glacis is *derived* as the tangent to that arc rather than positioned
+# independently. Given the casting and an angle, there is exactly one glacis
+# that meets it smoothly, and this computes it - which means the two can
+# never drift back apart into a crease.
+NOSE_CENTER = (-2.60, 0.72)
 NOSE_RADIUS = 0.52
-NOSE_LENGTH = 2.30
-NOSE_Y = -2.60
-NOSE_Z = 0.72
+GLACIS_ANGLE_DEGREES = 43.0   # from horizontal; the real plate is 47 from vertical
 
 # --- running gear -----------------------------------------------------------
 
@@ -121,7 +123,52 @@ BARREL_MUZZLE_RADIUS = 0.115
 MUZZLE_BRAKE_RADIUS = 0.175
 MUZZLE_BRAKE_LENGTH = 0.32
 
-STAR_RADIUS = 0.55
+# Star radius. The circle around it is 1.42 times this, so the whole
+# marking comes out about 1.31 m across, comfortably inside the 15-60 inch
+# range the aerial recognition marking was painted at.
+STAR_RADIUS = 0.46
+
+
+def _glacis_axes() -> tuple[tuple[float, float], tuple[float, float]]:
+    """Unit vectors along the glacis and out of it, in the ``(y, z)`` plane."""
+    angle = math.radians(GLACIS_ANGLE_DEGREES)
+    along = (math.cos(angle), math.sin(angle))      # up the plate, toward the rear
+    return along, (-along[1], along[0])             # outward normal: forward and up
+
+
+def glacis_bottom() -> tuple[float, float]:
+    """Where the glacis meets the nose casting: the point of tangency."""
+    _, normal = _glacis_axes()
+    return (
+        NOSE_CENTER[0] + NOSE_RADIUS * normal[0],
+        NOSE_CENTER[1] + NOSE_RADIUS * normal[1],
+    )
+
+
+def glacis_top() -> tuple[float, float]:
+    """Where the glacis reaches the hull roof and the flat deck begins."""
+    along, _ = _glacis_axes()
+    bottom = glacis_bottom()
+    travel = (HULL_ROOF_Z - bottom[1]) / along[1]
+    return (bottom[0] + along[0] * travel, HULL_ROOF_Z)
+
+
+def _nose_arc() -> list[tuple[float, float]]:
+    """The nose casting's outline, from the hull floor round up to the glacis.
+
+    The arc stops exactly where the glacis becomes tangent, so the two join
+    with no crease at all.
+    """
+    _, normal = _glacis_axes()
+    tangent_degrees = math.degrees(math.atan2(normal[1], normal[0]))
+
+    # Where the casting drops to floor level, on the forward side.
+    sine = (HULL_FLOOR_Z - NOSE_CENTER[1]) / NOSE_RADIUS
+    floor_degrees = 180.0 - math.degrees(math.asin(sine))
+
+    return meshbuild.arc_points(
+        NOSE_CENTER, NOSE_RADIUS, floor_degrees, tangent_degrees, segments=12
+    )
 
 
 def engine_deck_slope() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -154,13 +201,14 @@ def _hull_profile() -> list[tuple[float, float]]:
     saves modelling a separate narrower lower hull that nobody can see.
     """
     return [
-        GLACIS_BOTTOM,
-        GLACIS_TOP,
+        *_nose_arc(),
+        glacis_top(),
         (DECK_BREAK_Y, HULL_ROOF_Z),
         (ENGINE_DECK_END_Y, ENGINE_DECK_END_Z),
         (HULL_REAR_Y, REAR_PLATE_TOP_Z),
         (HULL_REAR_Y, HULL_FLOOR_Z),
-        (GLACIS_BOTTOM[0], HULL_FLOOR_Z),
+        # Closes along the floor to the first arc point, which already sits
+        # at floor level at the front of the nose casting.
     ]
 
 
@@ -208,20 +256,19 @@ def _build_hull() -> list[bpy.types.Object]:
 
     hull = meshbuild.extrude_profile("hull", _hull_profile(), HULL_WIDTH)
     meshbuild.bevel(hull, width=0.045, segments=2)
+    # Smoothed at a deliberately shallow angle. The nose arc turns about 6
+    # degrees per facet and must read as round; the engine deck break turns
+    # about 12 and must stay a crisp line, as must every plate joint. Nine
+    # degrees separates them.
+    meshbuild.shade_smooth(hull, angle=9.0)
     parts.append(assign(hull, palette.BRITISH_OLIVE))
-
-    nose = meshbuild.cylinder(
-        "nose", NOSE_RADIUS, NOSE_LENGTH, center=(0.0, NOSE_Y, NOSE_Z), axis="X", segments=16
-    )
-    meshbuild.shade_smooth(nose, angle=50.0)
-    parts.append(assign(nose, palette.BRITISH_OLIVE))
 
     # Driver and co-driver hatches, lying flush ON the glacis rather than on
     # the deck. They are on the sloped plate on the real vehicle, and putting
     # them there is what makes the glacis read as a surface with things on it
     # rather than as a bare chamfer.
     hatch_profile = meshbuild.slope_plate_profile(
-        GLACIS_BOTTOM, GLACIS_TOP, position=0.58, half_length=0.30, thickness=0.09
+        glacis_bottom(), glacis_top(), position=0.58, half_length=0.30, thickness=0.09
     )
     for index, x in enumerate((-0.58, 0.58)):
         hatch = meshbuild.extrude_profile(
@@ -349,8 +396,10 @@ def _build_stowage() -> list[bpy.types.Object]:
     stow_profile = meshbuild.slope_plate_profile(
         slope_start, slope_end, position=0.575, half_length=0.33, thickness=0.26
     )
-    for index, x in enumerate((-1.00, 1.00)):
-        stow = meshbuild.extrude_profile(f"stowage_{index}", stow_profile, 0.50, x_center=x)
+    # Moved outboard to clear the recognition circle, which is much wider
+    # than the bare star was and which the boxes were sitting on top of.
+    for index, x in enumerate((-1.04, 1.04)):
+        stow = meshbuild.extrude_profile(f"stowage_{index}", stow_profile, 0.44, x_center=x)
         meshbuild.bevel(stow, width=0.03, segments=2)
         parts.append(assign(stow, palette.BRITISH_OLIVE_DUSTY))
 
@@ -359,20 +408,36 @@ def _build_stowage() -> list[bpy.types.Object]:
 
     # The star lies on the engine deck, which now slopes, so it is projected
     # onto that slope rather than drawn at one fixed height.
-    star = markings.star_on_slope(
+    circle, star = markings.star_in_circle_on_slope(
         "star", STAR_RADIUS, center=(0.0, 2.10), slope_start=slope_start, slope_end=slope_end
     )
+    parts.append(assign(circle, palette.MARKING_WHITE))
     parts.append(assign(star, palette.MARKING_WHITE))
 
     return parts
 
 
-def build(spec: VehicleSpec) -> list[bpy.types.Object]:
-    """Build the Firefly and return its painted parts, ready to be joined."""
+def build(spec: VehicleSpec) -> list[assembly.Group]:
+    """Build the Firefly as a hull with a traversing turret.
+
+    The turret is a separate group, and everything bolted to it travels with
+    it: the gun, the mantlet, the cupola, and the counterweight on the back.
+    That last one is the whole reason for the split. The counterweight exists
+    to balance the 17-pounder, so it is part of the turret and has to swing
+    with it; welded to the hull it would be nonsense.
+
+    The pivot is the turret ring, so the engine traverses the turret by
+    rotating this node about its own Z with no offset to look up.
+    """
     return [
-        *_build_running_gear(),
-        *_build_hull(),
-        *_build_turret(),
-        *_build_gun(),
-        *_build_stowage(),
+        assembly.Group(
+            assembly.ROOT,
+            [*_build_running_gear(), *_build_hull(), *_build_stowage()],
+        ),
+        assembly.Group(
+            "turret",
+            [*_build_turret(), *_build_gun()],
+            pivot=(0.0, TURRET_Y, HULL_ROOF_Z),
+            parent=assembly.ROOT,
+        ),
     ]

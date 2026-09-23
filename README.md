@@ -7,13 +7,13 @@ assets** and the pipeline that builds them. There is no game code yet.
 
 Five vehicles, built procedurally in Blender and shipped in two forms:
 
-| Vehicle | Faction | Size (W x H x L) | Triangles |
-|---------|---------|------------------|-----------|
-| Sherman Firefly VC | British | 2.73 x 2.74 x 7.85 m | 1818 |
-| Willys MB Jeep | British | 1.54 x 1.61 x 3.35 m | 1298 |
-| Bedford OY 3-ton lorry | British | 2.33 x 3.00 x 6.22 m | 1482 |
-| Panzer IV Ausf. H | German | 3.38 x 2.62 x 7.02 m | 1688 |
-| Hawker Typhoon Mk IB | RAF | 12.67 x 3.06 x 9.65 m | 1988 |
+| Vehicle | Faction | Size (W x H x L) | Triangles | Nodes |
+|---------|---------|------------------|-----------|-------|
+| Sherman Firefly VC | British | 2.72 x 2.74 x 7.87 m | 2310 | hull + turret |
+| Willys MB Jeep | British | 1.54 x 1.61 x 3.35 m | 1298 | hull |
+| Bedford OY 3-ton lorry | British | 2.33 x 3.00 x 6.22 m | 1482 | hull |
+| Panzer IV Ausf. H | German | 3.38 x 2.62 x 7.02 m | 1688 | hull |
+| Hawker Typhoon Mk IB | RAF | 12.67 x 2.59 x 9.73 m | 2408 | hull |
 
 They are designed to be identified at a glance from a high camera at **24-96
 pixels**, against Normandy summer terrain, without looking low-poly or
@@ -32,11 +32,12 @@ assets/
       registry.py      the vehicles, with real dimensions and budgets
       core/            palette, geometry, materials, markings, export, render
       vehicles/        one module per vehicle
-  gltf/                <name>.glb            single-mesh models
+  gltf/                <name>.glb            models, one node per rigid group
   sprites/             <name>.png + .json    16-heading atlas and manifest
   previews/            inspection renders, including the legibility sheets
 tools/
   legibility_sheet.py  magnifies the distance renders so they can be judged
+  view_model.py        opens a built .glb in Blender's GUI to inspect it
 tests/                 validation, run without Blender
 docs/adr, docs/fdr     decisions and feature records
 ```
@@ -91,6 +92,16 @@ with nearest-neighbour and composites them over terrain colours:
 The result lands at `assets/previews/<name>/<name>_legibility.png`. Look at
 this, not at the hero render, when deciding whether a change helped.
 
+### Inspecting a model
+
+The preview renders show the angles the game uses. They cannot tell you
+whether a part is actually attached, or what is happening round the back, so
+for that open the built file itself:
+
+```sh
+.venv/bin/python tools/view_model.py firefly
+```
+
 ### Tests
 
 ```sh
@@ -107,8 +118,8 @@ the terrain when downsampled to 32 pixels.
 
 Target is **Bevy 0.19.1**.
 
-The models are single-mesh, transform-free, texture-free glTF, so they load
-with no import settings:
+The models are texture-free glTF with flat PBR materials, so they load with
+no import settings:
 
 ```rust
 commands.spawn((
@@ -120,6 +131,12 @@ commands.spawn((
 ```
 
 Two things to get right:
+
+**Turrets traverse.** A vehicle exports as one node per rigid group. Most
+are a single `<name>_hull` node. The Firefly also has a `firefly_turret`
+node, a child of the hull, whose origin is the turret ring: rotate it about
+its own up axis to traverse, and the gun, cupola and counterweight follow.
+See [ADR-006](docs/adr/ADR-006-vehicles-export-as-a-node-hierarchy.md).
 
 **Orientation.** Vehicles face **glTF +Z**, which is the forward axis in the
 glTF specification. Bevy's forward is **-Z**, and `bevy_gltf`'s

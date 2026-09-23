@@ -50,27 +50,51 @@ class ExportReport:
         )
 
 
-def _check_untransformed(obj: bpy.types.Object) -> None:
-    """Every placement must be baked into vertices, not left on the object.
+def assembly_objects(root: bpy.types.Object) -> list[bpy.types.Object]:
+    """The root object and everything parented beneath it, depth first."""
+    found = [root]
+    for child in root.children:
+        found.extend(assembly_objects(child))
+    return found
 
-    The glb reader computes bounds from accessor min/max and ignores node
-    transforms, which is only sound while this invariant holds. Rather than
-    make the reader handle the general case for geometry we control, the
-    invariant is enforced at the point it could be violated.
+
+def _check_transforms(objects: list[bpy.types.Object]) -> None:
+    """Placement must be baked into vertices, except for declared pivots.
+
+    A group's pivot legitimately lives in its object's location, because that
+    is what gives a turret node a local origin at its turret ring. Rotation
+    and scale are another matter: the glb reader accumulates translations
+    only, so a rotated node would make every measurement of the vehicle
+    wrong, and a scaled one would let a model of the wrong size pass its
+    dimension checks.
     """
-    if any(abs(v) > 1e-6 for v in obj.location):
-        raise ExportError(f"{obj.name}: object location is {tuple(obj.location)}, expected the origin")
-    if any(abs(v) > 1e-6 for v in obj.rotation_euler):
-        raise ExportError(f"{obj.name}: object rotation is not identity")
-    if any(abs(v - 1.0) > 1e-6 for v in obj.scale):
-        raise ExportError(f"{obj.name}: object scale is {tuple(obj.scale)}, expected 1.0")
+    for obj in objects:
+        if any(abs(value) > 1e-6 for value in obj.rotation_euler):
+            raise ExportError(f"{obj.name}: object rotation is not identity")
+        if any(abs(value - 1.0) > 1e-6 for value in obj.scale):
+            raise ExportError(f"{obj.name}: object scale is {tuple(obj.scale)}, expected 1.0")
+        if obj.parent is None and any(abs(value) > 1e-6 for value in obj.location):
+            raise ExportError(
+                f"{obj.name}: the root object sits at {tuple(obj.location)} rather than "
+                "the origin, so the whole vehicle is offset"
+            )
 
 
-def _check_ground_contact(obj: bpy.types.Object, spec: VehicleSpec) -> None:
-    """Ground vehicles must sit on z = 0, so the engine can place them flat."""
+def _check_ground_contact(objects: list[bpy.types.Object], spec: VehicleSpec) -> None:
+    """Ground vehicles must sit on z = 0, so the engine can place them flat.
+
+    Measured across the whole assembly in world space. Measuring one object's
+    local mesh would read a turret relative to its own ring and conclude the
+    tank was floating a couple of metres off the ground.
+    """
     if spec.airborne:
         return
-    low, _ = meshbuild.bounds(obj)
+    lowest = min(
+        (obj.matrix_world @ vertex.co).z
+        for obj in objects
+        for vertex in obj.data.vertices
+    )
+    low = (0.0, 0.0, lowest)
     if abs(low[2]) > 0.02:
         raise ExportError(
             f"{spec.key}: lowest point is z={low[2]:.3f}, expected 0.00. "
@@ -87,8 +111,11 @@ def validate_document(document: dict, spec: VehicleSpec) -> ExportReport:
             disagrees with the published dimensions, or a triangle count over
             budget.
     """
-    if not glb.has_identity_transforms(document):
-        raise ExportError(f"{spec.key}: exported nodes carry transforms; bounds cannot be trusted")
+    if not glb.has_identity_rotations_and_scales(document):
+        raise ExportError(
+            f"{spec.key}: an exported node is rotated or scaled, which makes every "
+            "measurement of the vehicle wrong"
+        )
 
     bounds = glb.scene_bounds(document)
     size = (bounds.width, bounds.height, bounds.length)
@@ -126,7 +153,8 @@ def export_vehicle(obj: bpy.types.Object, spec: VehicleSpec, out_dir: Path) -> E
     """Export one built vehicle to ``<out_dir>/<name>.glb`` and validate it.
 
     Args:
-        obj: the single joined object holding the whole vehicle.
+        obj: the assembly's root object. Anything parented beneath it is
+            exported too, as child nodes.
         spec: the registry entry it was built from.
         out_dir: directory for the ``.glb``, created if absent.
 
@@ -136,14 +164,16 @@ def export_vehicle(obj: bpy.types.Object, spec: VehicleSpec, out_dir: Path) -> E
     Raises:
         ExportError: if any pre- or post-export check fails.
     """
-    _check_untransformed(obj)
-    _check_ground_contact(obj, spec)
+    objects = assembly_objects(obj)
+    _check_transforms(objects)
+    _check_ground_contact(objects, spec)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{spec.key}.glb"
 
     bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
+    for member in objects:
+        member.select_set(True)
     bpy.context.view_layer.objects.active = obj
 
     bpy.ops.export_scene.gltf(

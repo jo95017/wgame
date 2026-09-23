@@ -28,7 +28,7 @@ if str(HERE) not in sys.path:
 import bpy  # noqa: E402  - must follow the sys.path setup above
 
 from wgame_assets import registry  # noqa: E402
-from wgame_assets.core import export, meshbuild, render, scene  # noqa: E402
+from wgame_assets.core import assembly, export, meshbuild, render, scene  # noqa: E402
 
 PROJECT_ROOT = HERE.parent.parent
 GLTF_DIR = PROJECT_ROOT / "assets" / "gltf"
@@ -108,7 +108,19 @@ def resolve_stages(value: str) -> list[str]:
 
 
 def build_vehicle(spec: registry.VehicleSpec) -> bpy.types.Object:
-    """Construct one vehicle into the current scene and return it joined.
+    """Construct one vehicle into the current scene and return its root object.
+
+    A vehicle is built as one or more rigid groups. Each becomes a joined
+    mesh and one glTF node, so a turret can traverse independently of its
+    hull. Most vehicles have a single group and come out as a single node,
+    exactly as they did before.
+
+    Each group's pivot is subtracted from its vertices and put back as the
+    object's location, which is what gives an exported turret node a local
+    origin at its own turret ring.
+
+    Returns:
+        The root group's object, with any others parented beneath it.
 
     Raises:
         RuntimeError: if the vehicle's module does not expose ``build``, which
@@ -120,10 +132,25 @@ def build_vehicle(spec: registry.VehicleSpec) -> bpy.types.Object:
     if not callable(builder):
         raise RuntimeError(f"{module_name} does not define a callable build(spec)")
 
-    parts = builder(spec)
-    if not parts:
+    groups = builder(spec)
+    if not groups:
         raise RuntimeError(f"{module_name}.build returned no geometry")
-    return meshbuild.join(parts, spec.key)
+    assembly.validate(groups, spec.key)
+
+    joined: dict[str, bpy.types.Object] = {}
+    for group in groups:
+        obj = meshbuild.join(group.parts, f"{spec.key}_{group.name}")
+        if any(abs(value) > 1e-9 for value in group.pivot):
+            meshbuild.translate(obj, tuple(-value for value in group.pivot))
+            obj.location = group.pivot
+        joined[group.name] = obj
+
+    for group in groups:
+        if group.parent is not None:
+            joined[group.name].parent = joined[group.parent]
+
+    bpy.context.view_layer.update()
+    return next(joined[group.name] for group in groups if group.is_root())
 
 
 def stage_gltf(spec: registry.VehicleSpec) -> export.ExportReport:

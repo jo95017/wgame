@@ -220,6 +220,41 @@ def slope_plate_profile(
     ]
 
 
+def arc_points(
+    center: tuple[float, float],
+    radius: float,
+    start_degrees: float,
+    end_degrees: float,
+    segments: int = 12,
+) -> list[tuple[float, float]]:
+    """Points along a circular arc, for splicing into a profile.
+
+    Lets a rounded feature be part of a hull's own outline instead of a
+    separate cylinder pushed through it. A cylinder intersecting a flat plate
+    leaves a hard crease where the two surfaces cross; an arc spliced into the
+    profile, tangent to the plate, is one continuous surface.
+
+    Angles are measured in the profile's ``(y, z)`` plane, anticlockwise from
+    the ``+y`` direction, and the arc runs from ``start_degrees`` to
+    ``end_degrees`` inclusive of both ends.
+
+    Raises:
+        ValueError: if fewer than two segments are requested.
+    """
+    if segments < 2:
+        raise ValueError(f"an arc needs at least 2 segments, got {segments}")
+
+    span = math.radians(end_degrees - start_degrees)
+    start = math.radians(start_degrees)
+    return [
+        (
+            center[0] + math.cos(start + span * step / segments) * radius,
+            center[1] + math.sin(start + span * step / segments) * radius,
+        )
+        for step in range(segments + 1)
+    ]
+
+
 def box(name: str, size: Vec3, center: Vec3 = (0.0, 0.0, 0.0)) -> bpy.types.Object:
     """An axis-aligned cuboid of ``size`` centred on ``center``."""
     sx, sy, sz = (component / 2.0 for component in size)

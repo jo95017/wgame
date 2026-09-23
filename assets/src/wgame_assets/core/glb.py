@@ -102,23 +102,88 @@ def _accessor_bounds(document: dict, accessor_index: int) -> Bounds:
     return Bounds(tuple(float(v) for v in low), tuple(float(v) for v in high))
 
 
-def scene_bounds(document: dict) -> Bounds:
-    """The union of every mesh primitive's POSITION bounds.
+def mesh_instances(document: dict) -> list[tuple[int, tuple[float, float, float]]]:
+    """Every ``(mesh index, world translation)`` in the scene graph.
 
-    Node transforms are ignored, which is correct for this project only
-    because :func:`wgame_assets.core.meshbuild.translate` bakes all placement
-    into vertex data and leaves every node at the identity. The export
-    validator asserts that invariant, so this stays honest.
+    Vehicles export as a small node hierarchy so that turrets can traverse, so
+    a mesh's vertices are stored relative to its own node's pivot and the
+    pivot lives in the node's translation. Anything measuring the vehicle has
+    to put the two back together.
+
+    Translations accumulate down the tree. Rotations and scales are not
+    handled and do not need to be: the build refuses to export a node
+    carrying either, and :func:`has_identity_rotations_and_scales` re-checks
+    that on the exported file, so a translation-only walk is exact rather
+    than approximate.
+    """
+    nodes = document.get("nodes", [])
+    scenes = document.get("scenes", [])
+    scene_index = document.get("scene", 0)
+    roots = scenes[scene_index].get("nodes", []) if scenes else list(range(len(nodes)))
+
+    found: list[tuple[int, tuple[float, float, float]]] = []
+    seen: set[int] = set()
+
+    def walk(index: int, offset: tuple[float, float, float]) -> None:
+        if index in seen:
+            raise GlbError(f"node {index} reached twice; the scene graph is not a tree")
+        seen.add(index)
+
+        node = nodes[index]
+        translation = node.get("translation", (0.0, 0.0, 0.0))
+        here = tuple(offset[axis] + float(translation[axis]) for axis in range(3))
+
+        if "mesh" in node:
+            found.append((node["mesh"], here))
+        for child in node.get("children", []):
+            walk(child, here)
+
+    for root in roots:
+        walk(root, (0.0, 0.0, 0.0))
+    return found
+
+
+def _primitive_boxes(
+    document: dict, material_name: str | None = None
+) -> list[Bounds]:
+    """Bounds of every primitive in the scene, placed by its node.
+
+    Args:
+        material_name: when given, only primitives painted with that material
+            are included.
+    """
+    materials = material_names(document)
+    wanted: int | None = None
+    if material_name is not None:
+        if material_name not in materials:
+            return []
+        wanted = materials.index(material_name)
+
+    meshes = document.get("meshes", [])
+    boxes: list[Bounds] = []
+    for mesh_index, offset in mesh_instances(document):
+        for primitive in meshes[mesh_index].get("primitives", []):
+            if wanted is not None and primitive.get("material") != wanted:
+                continue
+            if "POSITION" not in primitive.get("attributes", {}):
+                continue
+            local = _accessor_bounds(document, primitive["attributes"]["POSITION"])
+            boxes.append(
+                Bounds(
+                    tuple(local.min[axis] + offset[axis] for axis in range(3)),
+                    tuple(local.max[axis] + offset[axis] for axis in range(3)),
+                )
+            )
+    return boxes
+
+
+def scene_bounds(document: dict) -> Bounds:
+    """The union of every mesh primitive's bounds, placed by its node.
 
     Raises:
         GlbError: if the document contains no positioned geometry.
     """
-    boxes = [
-        _accessor_bounds(document, primitive["attributes"]["POSITION"])
-        for mesh in document.get("meshes", [])
-        for primitive in mesh.get("primitives", [])
-        if "POSITION" in primitive.get("attributes", {})
-    ]
+    boxes = _primitive_boxes(document)
     if not boxes:
         raise GlbError("document contains no mesh primitives with POSITION data")
 
@@ -157,17 +222,7 @@ def bounds_for_material(document: dict, material_name: str) -> Bounds | None:
     min/max alone, without decoding any vertex data. That is what makes a
     chirality assertion possible from the JSON chunk.
     """
-    try:
-        index = material_names(document).index(material_name)
-    except ValueError:
-        return None
-
-    boxes = [
-        _accessor_bounds(document, primitive["attributes"]["POSITION"])
-        for mesh in document.get("meshes", [])
-        for primitive in mesh.get("primitives", [])
-        if primitive.get("material") == index and "POSITION" in primitive.get("attributes", {})
-    ]
+    boxes = _primitive_boxes(document, material_name)
     if not boxes:
         return None
     return Bounds(
@@ -186,19 +241,21 @@ def node_names(document: dict) -> list[str]:
     return [node.get("name", "") for node in document.get("nodes", [])]
 
 
-def has_identity_transforms(document: dict) -> bool:
-    """True when no node carries a non-identity translation, rotation or scale.
+def has_identity_rotations_and_scales(document: dict) -> bool:
+    """True when no node is rotated or scaled; translations are allowed.
 
-    :func:`scene_bounds` is only valid when this holds.
+    Nodes legitimately carry translations, because a turret's node sits at
+    its turret ring. Rotations and scales are another matter: allowing them
+    would make the translation-only walk in :func:`mesh_instances` wrong, and
+    a scaled vehicle would silently pass its dimension checks.
     """
     for node in document.get("nodes", []):
-        if any(abs(v) > 1e-6 for v in node.get("translation", (0.0, 0.0, 0.0))):
+        if "matrix" in node:
             return False
-        if any(abs(v - e) > 1e-6 for v, e in zip(node.get("scale", (1.0, 1.0, 1.0)), (1.0, 1.0, 1.0))):
+        scale = node.get("scale", (1.0, 1.0, 1.0))
+        if any(abs(v - 1.0) > 1e-6 for v in scale):
             return False
         rotation = node.get("rotation", (0.0, 0.0, 0.0, 1.0))
         if any(abs(v - e) > 1e-6 for v, e in zip(rotation, (0.0, 0.0, 0.0, 1.0))):
-            return False
-        if "matrix" in node:
             return False
     return True

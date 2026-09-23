@@ -64,6 +64,81 @@ def flat_shape(
     return meshbuild.mesh_from_pydata(name, verts, faces)
 
 
+def _sloped_projector(
+    slope_start: tuple[float, float],
+    slope_end: tuple[float, float],
+    lift: float,
+):
+    """Return a function mapping ``(x, y)`` onto a surface sloping along ``Y``.
+
+    Shared by every sloped marking so they all sit on exactly the same plane
+    and at exactly the same height above it.
+
+    Raises:
+        ValueError: if the slope has no extent along ``Y``.
+    """
+    run_y = slope_end[0] - slope_start[0]
+    run_z = slope_end[1] - slope_start[1]
+    if abs(run_y) < 1e-9:
+        raise ValueError("the slope must have some extent along Y")
+
+    gradient = run_z / run_y
+    length = math.hypot(run_y, run_z)
+    normal = (-run_z / length, run_y / length)
+
+    def project(x: float, y: float) -> tuple[float, float, float]:
+        z = slope_start[1] + (y - slope_start[0]) * gradient
+        return (x, y + normal[0] * lift, z + normal[1] * lift)
+
+    return project
+
+
+def ring_on_slope(
+    name: str,
+    outer_radius: float,
+    inner_radius: float,
+    *,
+    center: tuple[float, float],
+    slope_start: tuple[float, float],
+    slope_end: tuple[float, float],
+    segments: int = 24,
+    lift: float = DECAL_LIFT,
+) -> "meshbuild.bpy.types.Object":
+    """An annulus lying on a surface that slopes along ``Y``.
+
+    Built as a quad strip between two circles rather than as a filled disc.
+    That distinction is the whole point of the marking: the Allied
+    recognition symbol is a white star inside a white *ring*, with the
+    vehicle's own colour showing between the two. Filling the circle instead
+    produces a plain white disc and swallows the star completely.
+
+    Raises:
+        ValueError: if the radii are not a sensible pair.
+    """
+    if not 0.0 < inner_radius < outer_radius:
+        raise ValueError(
+            f"{name}: need 0 < inner ({inner_radius}) < outer ({outer_radius})"
+        )
+
+    project = _sloped_projector(slope_start, slope_end, lift)
+    cx, cy = center
+
+    verts: list[tuple[float, float, float]] = []
+    for radius in (outer_radius, inner_radius):
+        for index in range(segments):
+            angle = 2.0 * math.pi * index / segments
+            verts.append(
+                project(cx + math.cos(angle) * radius, cy + math.sin(angle) * radius)
+            )
+
+    faces = [
+        [index, (index + 1) % segments,
+         (index + 1) % segments + segments, index + segments]
+        for index in range(segments)
+    ]
+    return meshbuild.mesh_from_pydata(name, verts, faces)
+
+
 def shape_on_slope(
     name: str,
     outline: list[tuple[float, float]],
@@ -105,17 +180,9 @@ def shape_on_slope(
     if abs(run_y) < 1e-9:
         raise ValueError(f"{name}: the slope must have some extent along Y")
 
-    gradient = run_z / run_y
-    length = math.hypot(run_y, run_z)
-    normal = (-run_z / length, run_y / length)
-
+    project = _sloped_projector(slope_start, slope_end, lift)
     cx, cy = center
-    verts: list[tuple[float, float, float]] = []
-    for offset_x, offset_y in [(0.0, 0.0)] + list(outline):
-        y = cy + offset_y
-        z = slope_start[1] + (y - slope_start[0]) * gradient
-        verts.append((cx + offset_x, y + normal[0] * lift, z + normal[1] * lift))
-
+    verts = [project(cx + ox, cy + oy) for ox, oy in [(0.0, 0.0)] + list(outline)]
     faces = [[0, i + 1, ((i + 1) % len(outline)) + 1] for i in range(len(outline))]
     return meshbuild.mesh_from_pydata(name, verts, faces)
 
@@ -156,6 +223,75 @@ def star(
         z + DECAL_LIFT,
         center=center,
     )
+
+
+def circle_outline(radius: float, *, segments: int = 24) -> list[tuple[float, float]]:
+    """The outline of a circle, centred on the origin."""
+    return [
+        (
+            math.cos(2.0 * math.pi * index / segments) * radius,
+            math.sin(2.0 * math.pi * index / segments) * radius,
+        )
+        for index in range(segments)
+    ]
+
+
+def star_in_circle_on_slope(
+    name: str,
+    radius: float,
+    *,
+    center: tuple[float, float],
+    slope_start: tuple[float, float],
+    slope_end: tuple[float, float],
+    ring_outer_ratio: float = 1.45,
+    ring_inner_ratio: float = 1.08,
+    segments: int = 24,
+) -> tuple["meshbuild.bpy.types.Object", "meshbuild.bpy.types.Object"]:
+    """The 1943 Allied aerial recognition marking: a star inside a circle.
+
+    Returns ``(circle, star)``, the circle first so the caller can paint it
+    and have the star sit on top of it.
+
+    This is a *different marking* from the plain ground star, and the
+    distinction matters. The small 8-12 inch ground star went on a vehicle's
+    sides and, on British tanks, rarely anywhere but the rear of the turret.
+    The marking carried on large horizontal surfaces from 1943 was this one:
+    a white star within a white circle, 15 to 60 inches, painted there to be
+    read from the air.
+
+    That is the one worth having here, because it is the only British vehicle
+    marking large enough to survive being drawn at 32 pixels. Census numbers,
+    Arm of Service squares and formation signs are all hopeless at that size.
+
+    The ring is deliberately thicker than scale, for the same reason the gun
+    barrel is: at true proportions it would be well under a pixel wide and
+    would simply alias away, taking the marking's identity with it. Thickened
+    it reads at the top of the zoom range and costs nothing at the bottom,
+    where the star alone still does the work.
+
+    Args:
+        radius: the star's outer radius. The ring is sized from it.
+        ring_outer_ratio: outer edge of the ring, as a multiple of ``radius``.
+        ring_inner_ratio: inner edge, which must clear the star's points.
+    """
+    circle = ring_on_slope(
+        f"{name}_circle",
+        radius * ring_outer_ratio,
+        radius * ring_inner_ratio,
+        center=center,
+        slope_start=slope_start,
+        slope_end=slope_end,
+        segments=segments,
+    )
+    star = shape_on_slope(
+        f"{name}_star",
+        star_outline(radius),
+        center=center,
+        slope_start=slope_start,
+        slope_end=slope_end,
+        lift=DECAL_LIFT * 2.0,
+    )
+    return circle, star
 
 
 def star_on_slope(

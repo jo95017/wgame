@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import bpy
 
-from ..core import markings, meshbuild, palette
+from ..core import assembly, markings, meshbuild, palette
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
@@ -349,13 +349,19 @@ def _roundels() -> list[bpy.types.Object]:
 
 
 def build(spec: VehicleSpec) -> list[bpy.types.Object]:
-    """Build the Typhoon and return its painted parts, ready to be joined."""
-    return [
-        *_fuselage(),
-        *_radiator(),
-        *_wings(),
-        *_tail(),
-        *_fuselage_stripes(),
-        *_rockets(),
-        *_roundels(),
-    ]
+    """Build the Typhoon as one rigid group.
+
+    Nothing on it moves independently: the propeller has no blades, and
+    control surfaces are far below the resolution this game draws at.
+    """
+    return assembly.single(
+        [
+            *_fuselage(),
+            *_radiator(),
+            *_wings(),
+            *_tail(),
+            *_fuselage_stripes(),
+            *_rockets(),
+            *_roundels(),
+        ]
+    )

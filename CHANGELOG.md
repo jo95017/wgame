@@ -37,6 +37,24 @@ Where that conflicts with a legibility tweak, accuracy wins.
 
 ### Added
 
+- **Vehicles export as a node hierarchy, so turrets can traverse.** A
+  vehicle is now described as named rigid groups, each becoming one glTF
+  node with its pivot baked into the node's translation. The Firefly is a
+  hull plus a turret carrying its gun, cupola and counterweight; every
+  other vehicle is a single node exactly as before. This invalidated a
+  standing assumption that no node carried a transform, so the export
+  validator, the bounds reader, the ground-contact check and the camera
+  framing all had to learn about the hierarchy. See ADR-006.
+- The Sherman's recognition marking is now the 1943 aerial recognition
+  star-in-circle rather than a plain star, drawn as a star inside a white
+  ring with hull colour showing between. Sourced after the original claim
+  about Allied stars on British vehicles was challenged and found to be
+  overstated.
+- The Sherman's nose casting is spliced into the hull outline as an arc,
+  with the glacis *derived* as the tangent to it, so the two are one
+  continuous surface instead of a cylinder pushed through a flat plate.
+- ``meshbuild.arc_points``, ``markings.ring_on_slope`` and
+  ``markings.star_in_circle_on_slope``.
 - ``markings.shape_on_slope`` and ``star_on_slope``, for markings on a
   surface that slopes along the vehicle's length. The recognition star sits
   on the Sherman's engine deck, so sloping that deck meant the star had to be

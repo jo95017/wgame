@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import bpy
 
-from ..core import markings, meshbuild, palette, running_gear
+from ..core import assembly, markings, meshbuild, palette, running_gear
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
@@ -246,4 +246,5 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     parts.append(assign(black, palette.MARKING_BLACK))
     parts.append(assign(white, palette.MARKING_WHITE))
 
-    return parts
+    # One rigid body: nothing on this vehicle moves independently.
+    return assembly.single(parts)

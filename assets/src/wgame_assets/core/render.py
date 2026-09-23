@@ -119,6 +119,27 @@ def place_orthographic(
     return CameraRig(camera=camera, pitch_degrees=pitch_degrees, ortho_scale=ortho_scale)
 
 
+def _assembly_corners(obj: bpy.types.Object) -> list[Vector]:
+    """World-space bounding box corners of an object and all its children.
+
+    A vehicle with a traversing turret is a small node hierarchy, and the
+    turret's own bounding box is stored relative to its turret ring. Framing
+    on the root object alone would leave the turret and gun out of the shot,
+    which for a Firefly means cropping the longest thing about it.
+    """
+    members = [obj]
+    index = 0
+    while index < len(members):
+        members.extend(members[index].children)
+        index += 1
+
+    return [
+        member.matrix_world @ Vector(corner)
+        for member in members
+        for corner in member.bound_box
+    ]
+
+
 def fit_ortho_scale(
     obj: bpy.types.Object,
     rig: CameraRig,
@@ -137,7 +158,7 @@ def fit_ortho_scale(
 
     The rig's ``ortho_scale`` is updated in place and also returned.
     """
-    corners = [Vector(corner) for corner in obj.bound_box]
+    corners = _assembly_corners(obj)
     view = rig.camera.matrix_world.inverted()
 
     widest = 0.0

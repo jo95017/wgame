@@ -1,7 +1,7 @@
 # FDR-001: WW2 vehicle asset set
 
 **Status:** Active
-**Last reviewed:** 2026-09-22
+**Last reviewed:** 2026-09-23
 
 ## Overview
 
@@ -13,8 +13,11 @@ against Normandy summer terrain.
 
 ## Behavior
 
-- Five vehicles, each available as a single-mesh `.glb` and as a 16-heading
-  orthographic sprite sheet with a JSON manifest.
+- Five vehicles, each available as a `.glb` and as a 16-heading orthographic
+  sprite sheet with a JSON manifest.
+- Vehicles export as one glTF node per rigid group. Most are a single
+  `hull` node; the Firefly adds a `turret` node that traverses, carrying
+  its gun, cupola and counterweight with it.
 - Every vehicle is modelled at true scale and sits on a single shared ground
   scale; nothing is inflated for legibility.
 - Ground vehicles rest on the origin plane, so the engine can place them on
@@ -94,7 +97,18 @@ the Typhoon's 12.67 m span.
 Drawing every sheet at the same pixel size puts a Jeep and a fighter at the
 same apparent scale.
 
-### 7. Value steps within a vehicle
+### 7. A turret is a separate node, everything else is one
+
+**Decision:** vehicles are built as named rigid groups, each becoming one
+glTF node. Only a traversing turret earns a second node.
+**Why:** the Firefly's counterweight balances the 17-pounder and is bolted
+to the turret, so it has to swing with it, and that is impossible inside a
+single joined mesh. See ADR-006.
+**Tradeoff:** every measurement of a vehicle had to learn about node
+transforms, including the mirror-detection test, whose marker lives inside
+the turret group.
+
+### 8. Value steps within a vehicle
 
 **Decision:** The Sherman's turret is painted a step lighter than its hull;
 suspension is painted a dusty variant; stowage is pale canvas.
@@ -106,7 +120,7 @@ though well within what wear and replacement produce in practice.
 
 ## Related
 
-- **ADRs:** ADR-001, ADR-002, ADR-003, ADR-004, ADR-005
+- **ADRs:** ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-006
 
 ## Open Questions
 

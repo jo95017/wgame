@@ -21,22 +21,73 @@ def test_file_is_a_readable_binary_gltf(document: dict):
     assert document.get("meshes"), "no meshes in the exported file"
 
 
-def test_all_geometry_is_one_mesh(document: dict, spec: registry.VehicleSpec):
-    """One mesh with several primitives, not several meshes.
+def test_exports_exactly_the_declared_groups(document: dict, spec: registry.VehicleSpec):
+    """One mesh and one node per rigid group, and no strays.
 
-    Bevy spawns an entity per glTF node. Joining every part into a single
-    mesh with one primitive per material keeps a vehicle to one entity, which
-    is what makes it cheap to spawn a few hundred of them.
+    Bevy spawns an entity per glTF node, and a wargame may want hundreds of
+    vehicles on screen, so the node count is kept to the few that genuinely
+    move: a hull, and a turret where one traverses. Every part within a group
+    is joined into a single mesh with one primitive per material.
+
+    This also catches the opposite mistake. If a group stopped being joined,
+    a vehicle would quietly arrive as thirty nodes and thirty entities.
     """
-    assert len(document["meshes"]) == 1, (
-        f"{spec.key} exported {len(document['meshes'])} meshes; the build joins "
-        "all parts into one so the engine spawns a single entity per vehicle"
+    expected = {f"{spec.key}_{group}" for group in spec.groups}
+    assert set(glb.node_names(document)) == expected, (
+        f"{spec.key} exported nodes {sorted(glb.node_names(document))}, "
+        f"expected {sorted(expected)}"
+    )
+    assert len(document["meshes"]) == len(spec.groups)
+
+
+def test_moving_groups_hang_beneath_the_hull(document: dict, spec: registry.VehicleSpec):
+    """Every group but the hull must be a child of something.
+
+    A turret exported as a sibling of the hull rather than a child would sit
+    in the right place at rest and then stay behind the moment the vehicle
+    drove anywhere.
+    """
+    nodes = document["nodes"]
+    children = {index for node in nodes for index in node.get("children", [])}
+    roots = [index for index in range(len(nodes)) if index not in children]
+
+    assert len(roots) == 1, f"{spec.key} has {len(roots)} root nodes, expected 1"
+    assert nodes[roots[0]].get("name") == f"{spec.key}_hull"
+    assert len(children) == len(nodes) - 1
+
+
+def test_turret_pivot_is_on_the_centreline(document: dict, spec: registry.VehicleSpec):
+    """A turret must traverse about the vehicle's centreline.
+
+    The pivot is baked into the node's translation so the engine can rotate
+    the turret with no offset to look up. If it drifts off centre the turret
+    swings in a circle around a point beside itself, which looks like the
+    model is broken rather than like a bug in the export.
+    """
+    if "turret" not in spec.groups:
+        pytest.skip(f"{spec.key} has no turret")
+
+    node = next(
+        node for node in document["nodes"] if node.get("name") == f"{spec.key}_turret"
+    )
+    lateral, height, _ = node["translation"]
+    assert abs(lateral) < 0.01, (
+        f"{spec.key}'s turret pivots {lateral:.3f} m off the centreline"
+    )
+    assert height > 0.5, (
+        f"{spec.key}'s turret pivot is {height:.3f} m up, which is below the hull"
     )
 
 
-def test_no_node_carries_a_transform(document: dict):
-    """Placement is baked into vertices, which is what makes bounds trustworthy."""
-    assert glb.has_identity_transforms(document)
+def test_no_node_is_rotated_or_scaled(document: dict):
+    """Translations are allowed; rotations and scales are not.
+
+    A node legitimately carries a translation, because a turret's node sits
+    at its turret ring. A rotation would break the translation-only walk that
+    every measurement depends on, and a scale would let a vehicle of the
+    wrong size pass its dimension checks.
+    """
+    assert glb.has_identity_rotations_and_scales(document)
 
 
 def test_bounding_box_matches_the_published_dimensions(

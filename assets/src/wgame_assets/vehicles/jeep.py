@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import bpy
 
-from ..core import markings, meshbuild, palette
+from ..core import assembly, markings, meshbuild, palette
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
@@ -192,4 +192,5 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     star = markings.star("star", 0.34, BONNET_Z, center=(0.0, -0.95))
     parts.append(assign(star, palette.MARKING_WHITE))
 
-    return parts
+    # One rigid body: nothing on this vehicle moves independently.
+    return assembly.single(parts)
