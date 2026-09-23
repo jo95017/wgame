@@ -4,6 +4,9 @@
 
 ### Changed
 
+- **Jeep windscreen** kept folded, now at its true size of about 0.6 m
+  and as an empty frame with no glass pane, so the bonnet star shows
+  through it and no opaque or translucent glass is needed.
 - **Jeep bonnet narrowed** from 1.30 m to 1.06 m, with the flat front wings
   running outboard of it and a scuttle widening to the body behind. The
   plan view's wings had been read as part of the bonnet. Wheel housings added

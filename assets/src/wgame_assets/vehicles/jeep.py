@@ -29,8 +29,13 @@ The windscreen is **folded flat on the bonnet**, a common field
 configuration and the fix proposed in review. The reference drawing shows it
 raised, in both its side and plan views. It was modelled raised in the first
 round to buy height, but raised glass has to be either opaque, which is
-wrong, or translucent, which ADR-003 rules out. Folded, it is a flat frame
-on the bonnet and needs neither.
+wrong, or translucent, which ADR-003 rules out.
+
+Folded, it is modelled as the **frame alone, with no glass**: an empty
+rectangle lying on the bonnet. Glass is close to invisible at any distance
+this game draws, so leaving the pane out is the honest way to show it
+without alpha blending, and the bonnet star shows through the frame as it
+would through the glass.
 
 Dimensions are measured from reference/jeep-willys-1942.gif, whose side and
 plan views are both 3.33 m long at 299 px/m. At that scale the tub is 1.58 m
@@ -72,9 +77,13 @@ FENDER_TOP_Z = 0.87
 FENDER_REAR_Y = -0.60
 FENDER_OUTER_X = 0.73
 
-# Folded forward from its hinge at the cowl, lying on the bonnet.
-SCREEN_FRONT_Y = -0.70
-SCREEN_REAR_Y = -0.26
+# Folded forward from its hinge at the cowl, lying on the bonnet. About
+# 0.6 m from hinge to top rail, as the raised screen measures in the side
+# view; the first folded version was 0.44 m.
+SCREEN_REAR_Y = -0.30
+SCREEN_FRONT_Y = -0.90
+SCREEN_WIDTH = 1.26
+SCREEN_RAIL = 0.06
 
 # --- tub --------------------------------------------------------------------
 
@@ -98,12 +107,16 @@ JERRYCAN_CENTER = (0.34, 1.53, 0.88)
 
 
 def _bonnet_profile() -> list[tuple[float, float]]:
-    """The bonnet and scuttle, from the sill up to the bonnet top."""
+    """The bonnet, from the sill up to its top, as far back as the scuttle.
+
+    It stops where the scuttle begins rather than running on under it: two
+    top faces at the same height render as a flickering or black patch.
+    """
     return [
         (BODY_FRONT_Y, SILL_Z + 0.10),
         (BODY_FRONT_Y, BONNET_Z),
-        (COWL_Y, BONNET_Z),
-        (COWL_Y, SILL_Z),
+        (SCUTTLE_Y, BONNET_Z),
+        (SCUTTLE_Y, SILL_Z),
         (BODY_FRONT_Y + 0.30, SILL_Z),
     ]
 
@@ -199,16 +212,19 @@ def _front() -> list[bpy.types.Object]:
         meshbuild.bevel(wing, width=0.015, segments=2)
         parts.append(assign(wing, palette.BRITISH_OLIVE))
 
+    # The folded screen as an empty frame: four rails, no pane.
     screen_length = SCREEN_REAR_Y - SCREEN_FRONT_Y
     screen_y = (SCREEN_FRONT_Y + SCREEN_REAR_Y) / 2.0
-    frame = meshbuild.box("windscreen_frame", (SCUTTLE_WIDTH, screen_length, 0.05), (0.0, screen_y, BONNET_Z + 0.025))
-    meshbuild.bevel(frame, width=0.015, segments=2)
-    parts.append(assign(frame, palette.BRITISH_OLIVE))
-
-    glass = meshbuild.box(
-        "windscreen_glass", (SCUTTLE_WIDTH - 0.14, screen_length - 0.12, 0.02), (0.0, screen_y, BONNET_Z + 0.055)
+    rail_z = BONNET_Z + 0.03
+    rails = (
+        ("front", (SCREEN_WIDTH, SCREEN_RAIL, 0.04), (0.0, SCREEN_FRONT_Y + SCREEN_RAIL / 2.0)),
+        ("rear", (SCREEN_WIDTH, SCREEN_RAIL, 0.04), (0.0, SCREEN_REAR_Y - SCREEN_RAIL / 2.0)),
+        ("l", (SCREEN_RAIL, screen_length, 0.04), ((SCREEN_WIDTH - SCREEN_RAIL) / 2.0, screen_y)),
+        ("r", (SCREEN_RAIL, screen_length, 0.04), (-(SCREEN_WIDTH - SCREEN_RAIL) / 2.0, screen_y)),
     )
-    parts.append(assign(glass, palette.GLASS))
+    for name, size, (x, y) in rails:
+        rail = meshbuild.box(f"windscreen_rail_{name}", size, (x, y, rail_z))
+        parts.append(assign(rail, palette.BRITISH_OLIVE))
 
     # The aerial recognition star-in-circle, painted on the bonnet where the
     # plan view shows it, with a point toward the windscreen so that it

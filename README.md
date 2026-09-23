@@ -208,6 +208,11 @@ Decisions already taken, so they are not reopened by accident:
   had been built mirrored because of it.
 - **No propeller haze disc.** The Typhoon's propeller is a spinner only. This
   keeps ADR-003's no-alpha rule intact across the whole set.
+- **No suspension detail.** Tracks are solid runs; road wheels and bogies
+  behind them are not modelled, being too much detail at game distances.
+- **The Jeep's windscreen is folded, as an empty frame.** The reference shows
+  it raised; folded is a common field configuration, and leaving out the
+  glass avoids both opaque glass and alpha blending.
 - **Recognition marking is the star-in-circle**, drawn as a star inside a
   *ring* with hull colour showing between — not a filled disc. The Bedford
   carries none.
