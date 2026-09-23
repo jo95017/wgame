@@ -102,10 +102,16 @@ WALL_THICKNESS = 0.06
 REAR_ARCH_CENTER = (WHEEL_Y[1], 0.17)
 REAR_ARCH_RADIUS = 0.75
 
-# The wheel house under it: an arched roof over the tyre, which is also the
-# wheel hump inside the tub, and a wall inboard of the tyre closing it.
-WHEEL_HOUSE_ROOF = 0.04
+# Inside the tub each rear wheel is enclosed in a squared box running along
+# the side, flat-topped just below the rim, with the rear bench seat between
+# the pair: the layout of a restored MB photographed from the driver's seat.
+# The box is hollow and open underneath, so the tyre sits inside it. An
+# earlier version put a curved hump over the tyre with the floor running
+# through it at full width, and the tyre came up through the floor.
 WHEEL_HOUSE_INNER_X = WHEEL_X - WHEEL_WIDTH / 2.0 - 0.04
+WHEEL_HOUSE_FRONT_Y = 0.52          # just behind the front seats
+WHEEL_HOUSE_TOP_Z = 0.97
+PLATE = 0.03
 
 # The steering wheel is on the left (+X): the Willys MB is left-hand drive.
 # From the side view its rim runs from (y -0.17, z 1.35) to (0.15, 1.05):
@@ -171,16 +177,25 @@ def _tub_side_profile() -> list[tuple[float, float]]:
     ]
 
 
-def _wheel_house_roof_profile() -> list[tuple[float, float]]:
-    """A band just outside the arch: the curved roof over the rear tyre."""
-    outer = _rear_arch(REAR_ARCH_RADIUS + WHEEL_HOUSE_ROOF)
-    inner = _rear_arch(REAR_ARCH_RADIUS)
-    return [*outer, *reversed(inner)]
+def _wheel_house_side_profile() -> list[tuple[float, float]]:
+    """The inboard face of a rear wheel box, which also closes the arch.
 
-
-def _wheel_house_wall_profile() -> list[tuple[float, float]]:
-    """The arch opening, closed along the sill and the tail."""
-    return [(TUB_REAR_Y, SILL_Z), *_rear_arch(REAR_ARCH_RADIUS)]
+    The box's rectangle, from its front plate back to the rear wall, joined
+    to the part of the arch opening ahead of the box, so that from outside
+    no view through the arch reaches the tub.
+    """
+    rear_inside = TUB_REAR_Y - WALL_THICKNESS
+    ahead = [(y, z) for y, z in _rear_arch(REAR_ARCH_RADIUS) if y < WHEEL_HOUSE_FRONT_Y]
+    cy, cz = REAR_ARCH_CENTER
+    front_z = cz + math.sqrt(REAR_ARCH_RADIUS**2 - (WHEEL_HOUSE_FRONT_Y - cy) ** 2)
+    return [
+        (WHEEL_HOUSE_FRONT_Y, WHEEL_HOUSE_TOP_Z),
+        (WHEEL_HOUSE_FRONT_Y, front_z),
+        *reversed(ahead),
+        (ahead[-1][0], SILL_Z),
+        (rear_inside, SILL_Z),
+        (rear_inside, WHEEL_HOUSE_TOP_Z),
+    ]
 
 
 def _running_gear() -> list[bpy.types.Object]:
@@ -282,17 +297,23 @@ def _front() -> list[bpy.types.Object]:
 def _tub() -> list[bpy.types.Object]:
     """The open crew tub: dark floor, scooped sides, seats and the wheel."""
     parts: list[bpy.types.Object] = []
-    tub_length = TUB_REAR_Y - COWL_Y
 
     # The floor, painted dark: the "hole" the module docstring is about. It
     # only works because it is genuinely darker than the bodywork rather than
     # merely shaded.
-    floor = meshbuild.box(
-        "tub_floor",
-        (TUB_WIDTH - 2.0 * WALL_THICKNESS, tub_length, 0.05),
-        (0.0, (COWL_Y + TUB_REAR_Y) / 2.0, FLOOR_Z),
+    # Full width ahead of the rear wheel boxes, and between them behind.
+    front_floor = meshbuild.box(
+        "tub_floor_front",
+        (TUB_WIDTH - 2.0 * WALL_THICKNESS, WHEEL_HOUSE_FRONT_Y - COWL_Y, 0.05),
+        (0.0, (COWL_Y + WHEEL_HOUSE_FRONT_Y) / 2.0, FLOOR_Z),
     )
-    parts.append(assign(floor, palette.MARKING_BLACK))
+    rear_floor = meshbuild.box(
+        "tub_floor_rear",
+        (2.0 * WHEEL_HOUSE_INNER_X, TUB_REAR_Y - WHEEL_HOUSE_FRONT_Y, 0.05),
+        (0.0, (WHEEL_HOUSE_FRONT_Y + TUB_REAR_Y) / 2.0, FLOOR_Z),
+    )
+    for part in (front_floor, rear_floor):
+        parts.append(assign(part, palette.MARKING_BLACK))
 
     for side, sign in (("l", 1.0), ("r", -1.0)):
         wall = meshbuild.extrude_profile(
@@ -310,25 +331,46 @@ def _tub() -> list[bpy.types.Object]:
         for part in (cushion, back):
             parts.append(assign(part, palette.BRITISH_OLIVE_DUSTY))
 
-    # Rear wheel houses. The tyres stand higher than the tub floor, and the
-    # arch is cut right through the side, so each needs a roof and an inner
-    # wall or the tyre comes up through the floor and the arch shows through
-    # into the tub.
+    # Rear wheel boxes: an inboard face, a flat top and a front plate, open
+    # underneath around the tyre.
     wall_inner_face = TUB_WIDTH / 2.0 - WALL_THICKNESS
-    roof_width = wall_inner_face - WHEEL_HOUSE_INNER_X
+    box_width = wall_inner_face - WHEEL_HOUSE_INNER_X
+    box_length = TUB_REAR_Y - WALL_THICKNESS - WHEEL_HOUSE_FRONT_Y
     for side, sign in (("l", 1.0), ("r", -1.0)):
-        roof = meshbuild.extrude_profile(
-            f"wheel_house_roof_{side}", _wheel_house_roof_profile(), roof_width,
-            x_center=sign * (WHEEL_HOUSE_INNER_X + roof_width / 2.0),
+        face = meshbuild.extrude_profile(
+            f"wheel_box_side_{side}", _wheel_house_side_profile(), PLATE,
+            x_center=sign * (WHEEL_HOUSE_INNER_X - PLATE / 2.0),
         )
-        meshbuild.shade_smooth(roof, angle=30.0)
-        parts.append(assign(roof, palette.BRITISH_OLIVE))
+        parts.append(assign(face, palette.BRITISH_OLIVE))
 
-        wall = meshbuild.extrude_profile(
-            f"wheel_house_wall_{side}", _wheel_house_wall_profile(), 0.03,
-            x_center=sign * (WHEEL_HOUSE_INNER_X - 0.015),
+        top = meshbuild.box(
+            f"wheel_box_top_{side}",
+            (box_width + PLATE, box_length, PLATE),
+            (
+                sign * (WHEEL_HOUSE_INNER_X + box_width / 2.0 - PLATE / 2.0),
+                WHEEL_HOUSE_FRONT_Y + box_length / 2.0,
+                WHEEL_HOUSE_TOP_Z - PLATE / 2.0,
+            ),
         )
-        parts.append(assign(wall, palette.BRITISH_OLIVE))
+        parts.append(assign(top, palette.BRITISH_OLIVE))
+
+        front = meshbuild.box(
+            f"wheel_box_front_{side}",
+            (box_width, PLATE, WHEEL_HOUSE_TOP_Z - FLOOR_Z),
+            (
+                sign * (WHEEL_HOUSE_INNER_X + box_width / 2.0),
+                WHEEL_HOUSE_FRONT_Y + PLATE / 2.0,
+                (WHEEL_HOUSE_TOP_Z + FLOOR_Z) / 2.0,
+            ),
+        )
+        parts.append(assign(front, palette.BRITISH_OLIVE))
+
+    # The rear bench, between the wheel boxes.
+    bench_width = 2.0 * WHEEL_HOUSE_INNER_X - 0.08
+    bench = meshbuild.box("rear_seat", (bench_width, 0.42, 0.12), (0.0, 1.10, 0.80))
+    bench_back = meshbuild.box("rear_seat_back", (bench_width, 0.08, 0.32), (0.0, 1.33, 1.02))
+    for part in (bench, bench_back):
+        parts.append(assign(part, palette.BRITISH_OLIVE_DUSTY))
 
     rear_wall = meshbuild.box(
         "rear_wall",

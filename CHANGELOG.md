@@ -4,6 +4,11 @@
 
 ### Changed
 
+- **Jeep rear interior squared off**, after a photograph of a restored MB:
+  each rear wheel sits inside a flat-topped box along the side of the tub,
+  with a rear bench seat between the pair. The floor runs full width only
+  ahead of the boxes. The previous curved humps had the floor running
+  through the tyres and the arches visible from inside.
 - **Typhoon undersides are Medium Sea Grey**, as in the reference scheme for
   No. 247 Squadron, summer 1944, with Dark Green above. Wings, tailplanes
   and fuselage are each built as upper and lower halves meeting on a split
