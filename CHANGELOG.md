@@ -19,6 +19,42 @@ silhouette over the drawing.
   off about their mid-chord.
 - `reference/` is ignored by git. Several of the drawings are copyrighted.
 
+### Changed
+
+- **Hawker Typhoon** measured against a three-view. The spinner was back to
+  front and too small; it now points forward at 0.41 m radius. The fuselage
+  is one oval loft, deeper than wide, and the chin radiator fairs back into
+  the belly instead of ending in a flat disc under it. The wing and the
+  tailplane were each about 0.8 m too far aft; both moved, with planforms
+  fitted to the drawing and rounded tips. Canopy moved 0.4 m aft; fin and
+  rudder redrawn. Recorded height re-measured at 2.72 m.
+- **Sherman Firefly** measured against a four-view. A sharp cast
+  final-drive nose replaces the round one, the glacis lies at 35 degrees
+  rather than 43, the roof is 2.0 m, and the engine deck slopes from just
+  behind the turret front. The rear bogie was 0.4 m too far aft. The turret
+  is lower, the mantlet a wide low shield, and the counterweight is buried
+  into the turret so no deck shows between them from above. The rear
+  applique plates, absent from the drawing, are gone.
+- **Panzer IV** measured against two Ausf. H drawings. The hull and
+  superstructure are 1.85 m wide and sit between the tracks, with a track
+  guard over each; the first model made the superstructure wider than the
+  tracks, which is the Sherman's layout. The Schuerzen hang from a rail on
+  brackets rather than floating beside the hull, and the turret Schuerzen
+  wrap the sides and back of the turret on standoffs. The road wheels are
+  evenly pitched, the mantlet smaller, the spare track links rust-brown.
+- **Bedford** is now a **QLD**, as in the reference drawing, instead of an
+  OY: a forward-control cab over the engine, an upright spare wheel behind
+  it, a square tilt rather than a half-round one, and single wheels on a
+  3.65 m wheelbase. The star is removed. The tilt is a new pale khaki-green,
+  `british_tilt_green`, replacing the stone-coloured `british_canvas`; it is
+  still well above the terrain in value. The cab-roof hatch, to port, is the
+  lorry's mirror-check marker.
+
+**Weak point:** the Panzer IV now passes the faction luminance rule of
+ADR-004 by 0.0001. The narrower hull swapped a broad sunlit roof for
+shadowed track guards; painting the guards in the dusty variant and the
+spare links rust recovered it, but only just.
+
 ### Fixed
 
 - **`+X` is the vehicle's left, not its right.** The build frame faces `-Y`

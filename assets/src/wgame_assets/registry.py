@@ -100,14 +100,24 @@ VEHICLES: tuple[VehicleSpec, ...] = (
     ),
     VehicleSpec(
         key="bedford",
-        display_name="Bedford OY 3-ton lorry",
+        display_name="Bedford QLD 3-ton 4x4 lorry",
         faction="british",
-        length=6.15,
+        # 5.99 m by 2.26 m as published. Wikipedia's infobox gives the height
+        # as "10 feet / 2.54m", which contradict each other; the reference
+        # drawing measures 2.99 m over the tilt, which is the 10 ft figure.
+        length=5.99,
         width=2.26,
-        height=3.00,     # over the canvas tilt
+        height=2.99,
         triangle_budget=3000,
         module="bedford",
-        notes="The pale canvas tilt is the tallest, brightest mass in the British set.",
+        # The cab-roof observation hatch is the only part painted
+        # british_olive_dark, and it sits to port, over the passenger.
+        chirality_material="british_olive_dark",
+        chirality_side="port",
+        notes=(
+            "Forward-control cab and a square tilt. The pale green tilt is the "
+            "tallest, lightest mass in the British set."
+        ),
     ),
     VehicleSpec(
         key="panzer_iv",
@@ -128,14 +138,17 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         width=12.67,     # wingspan
         # The airborne bounding box, measured from the built model, not the
         # 4.67 m quoted for a Typhoon sitting on its tailwheel. Modelled in
-        # flight with the gear up, the vertical extent now runs from the
-        # bottom of the chin radiator to the fin tip.
+        # flight with the gear up, the vertical extent runs from the heads of
+        # the rockets to the fin tip.
         #
         # This was 3.06 m while the propeller had modelled blades, which set
         # the extremes themselves. Removing them - a spinning propeller is at
         # most a haze, never four static blades - moved both extremes onto
-        # the airframe, where they belong and are far more stable.
-        height=2.59,
+        # the airframe, where they belong and are far more stable. It rose
+        # from 2.59 m when the fuselage, radiator and wing were re-measured
+        # against the three-view: the belly and wing root sit lower than the
+        # first model had them.
+        height=2.72,
         triangle_budget=3600,
         module="typhoon",
         tolerance=0.06,

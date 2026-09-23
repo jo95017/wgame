@@ -111,16 +111,32 @@ the turret group.
 ### 8. Value steps within a vehicle
 
 **Decision:** The Sherman's turret is painted a step lighter than its hull;
-suspension is painted a dusty variant; stowage is pale canvas.
+low surfaces (suspension, the Panzer IV's track guards) are painted a dusty
+variant; the lorry's tilt is a pale khaki-green canvas, lighter than the
+terrain.
 **Why:** One flat olive over a whole tank collapses at 32 px into a wedge that
 no longer reads as a hull with a turret on it. This was found by inspecting
 magnified distance renders, not predicted.
 **Tradeoff:** Slightly less uniform than a real freshly painted vehicle,
 though well within what wear and replacement produce in practice.
 
+### 9. Shapes are measured from reference drawings
+
+**Decision:** Every vehicle with a reference drawing in `reference/` is
+measured from it, not from memory, and checked by laying its silhouette over
+the drawing at the drawing's scale with `tools/overlay_reference.py`.
+**Why:** Careful measuring by eye got individual heights right to a few
+centimetres and still missed whole components in the wrong place: the
+Typhoon's wing and tailplane were each 0.8 m too far aft, the Firefly's rear
+bogie 0.4 m, and the Bedford was a different model of lorry. The overlay
+showed each at a glance.
+**Tradeoff:** The drawings cannot be committed, since several are
+copyrighted, so a check can only be re-run on a machine that has them. The
+Jeep has no drawing yet and has not been checked this way.
+
 ## Related
 
-- **ADRs:** ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-006
+- **ADRs:** ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-006, ADR-007
 
 ## Open Questions
 

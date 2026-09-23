@@ -9,9 +9,11 @@ therefore never have to be told apart by shape: one is a light object and the
 other a dark one, and that read holds at any size and against grass or bare
 earth alike.
 
-**Silhouette.** Where the Sherman is round -- cast turret, rounded nose --
-the Panzer IV is flat and angular everywhere, and the Schuerzen side skirts
-extend that into the plan view, making the whole vehicle a hard-edged slab.
+**Silhouette.** Where the Sherman is round -- cast turret, broad hull
+flush with its tracks -- the Panzer IV is flat and angular everywhere, a
+narrow box set between its tracks with flat track guards either side. The
+Schuerzen, hung well out on brackets, extend that into the plan view and
+make the whole vehicle a hard-edged slab.
 Seen from above, a rectangle with a short gun is a Panzer IV and a rounded
 mass with a very long gun is a Firefly, and that distinction survives to the
 bottom of the supported range.
@@ -34,38 +36,75 @@ from ..core import assembly, markings, meshbuild, palette, running_gear
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
+# Dimensions are measured from two Ausf. H references in reference/: the
+# side and front views of a DEF.MODEL painting guide, at 105.4 px/m (7.02 m
+# over the gun), and the plan view of J.L. Rue's four-view. The first model
+# was not built from a drawing, and three of its defects were structural.
+
 HULL_FRONT_Y = -2.96
 HULL_REAR_Y = 2.96
-HULL_WIDTH = 2.40
 HULL_FLOOR_Z = 0.42
 HULL_DECK_Z = 1.02
 
-SUPER_WIDTH = 2.88           # the superstructure overhangs the tracks
-SUPER_FRONT_Y = -2.62
+# The hull and superstructure are ONE width and sit BETWEEN the tracks, 1.85 m
+# across against 2.85 m over the tracks. That inset is the Panzer IV's
+# signature from above and from the front: a narrow box with a flat track
+# guard running along each side of it. The first model made the
+# superstructure 2.88 m, overhanging the tracks, which is the Sherman's
+# layout and reads as the wrong tank.
+HULL_WIDTH = 1.85
+SUPER_WIDTH = HULL_WIDTH
+SUPER_FRONT_Y = -2.60
+SUPER_FRONT_TOP_Y = -2.40     # the driver's plate stands nearly upright
 SUPER_REAR_Y = 2.48
-SUPER_ROOF_Z = 1.55
+SUPER_ROOF_Z = 1.72
 
-TRACK_X = 1.20
-TRACK_WIDTH = 0.40
+TRACK_X = 1.21
+TRACK_WIDTH = 0.43
 TRACK_TOP_Z = 0.98
+TRACK_FRONT_Y = -2.76         # round the sprocket
+TRACK_REAR_Y = 2.83           # round the idler
+TRACK_END_HEIGHT = 0.58
+TRACK_GROUND_INSET = 0.80
+
+# The track guards: flat plates over each track, level with its top run.
+GUARD_Z = 1.00
+GUARD_THICKNESS = 0.04
+GUARD_FRONT_Y = -2.95
+GUARD_REAR_Y = 2.70
+
 WHEEL_RADIUS = 0.235
 WHEEL_FACE_X = TRACK_X + TRACK_WIDTH / 2.0
-WHEEL_Y = (-2.05, -1.58, -0.95, -0.48, 0.48, 0.95, 1.58, 2.05)
+# Eight wheels at an even pitch of about half a metre. The first model
+# grouped them as four pairs with a wide gap in the middle; the drawing has
+# no gap.
+WHEEL_Y = (-1.83, -1.34, -0.84, -0.35, 0.16, 0.65, 1.16, 1.65)
 RETURN_ROLLER_Y = (-1.50, -0.55, 0.45, 1.45)
 
-# The side skirts. Thin, flat, and standing well proud of the hull, which is
-# what turns the plan view into an unbroken rectangle.
+# The side skirts. Thin, flat, and standing well proud of the hull on a
+# hanger rail carried by brackets from the superstructure side. Without the
+# rail and brackets they read as panels floating beside the tank.
 SKIRT_X = 1.665
 SKIRT_THICKNESS = 0.05
-SKIRT_TOP_Z = 1.55
-SKIRT_BOTTOM_Z = 0.88
+SKIRT_TOP_Z = 1.53
+SKIRT_BOTTOM_Z = 0.75
+SKIRT_FRONT_Y = -2.38
+SKIRT_REAR_Y = 2.46
+SKIRT_BRACKET_Y = (-1.80, -0.60, 0.60, 1.80)
 
-TURRET_FRONT_Y = -1.07
+TURRET_FRONT_Y = -1.00
 TURRET_REAR_Y = 0.97
-TURRET_WIDTH = 2.05
-TURRET_ROOF_Z = 2.32
+TURRET_WIDTH = 1.80
+TURRET_ROOF_Z = 2.25
 
-GUN_Z = 1.92
+# The turret Schuerzen wrap the sides and the back of the turret, enclosing
+# the stowage bin behind it, on short standoff brackets.
+TURRET_SKIRT_X = 1.24
+TURRET_SKIRT_FRONT_Y = -0.75
+TURRET_SKIRT_REAR_Y = 1.84
+TURRET_SKIRT_BOTTOM_Z = 1.79
+
+GUN_Z = 1.99
 BARREL_BREECH_Y = -1.25
 BARREL_MUZZLE_Y = -3.72
 BARREL_RADIUS = 0.130        # exaggerated for the same reason as the Firefly's
@@ -86,10 +125,10 @@ def _hull_profile() -> list[tuple[float, float]]:
 
 
 def _superstructure_profile() -> list[tuple[float, float]]:
-    """The fighting compartment, wider than the hull and sloped at the front."""
+    """The fighting compartment, as wide as the hull, with a near-upright front plate."""
     return [
         (SUPER_FRONT_Y, HULL_DECK_Z),
-        (-2.18, SUPER_ROOF_Z),
+        (SUPER_FRONT_TOP_Y, SUPER_ROOF_Z),
         (SUPER_REAR_Y, SUPER_ROOF_Z),
         (SUPER_REAR_Y, HULL_DECK_Z),
     ]
@@ -116,14 +155,18 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
 
     # --- running gear -------------------------------------------------------
     profile = running_gear.track_profile(
-        front_y=-2.86, rear_y=2.86, top_z=TRACK_TOP_Z, nose_radius=0.34
+        front_y=TRACK_FRONT_Y,
+        rear_y=TRACK_REAR_Y,
+        top_z=TRACK_TOP_Z,
+        nose_radius=TRACK_END_HEIGHT,
+        ground_inset=TRACK_GROUND_INSET,
     )
     for track in running_gear.track_pair("track", profile, width=TRACK_WIDTH, x_center=TRACK_X):
         parts.append(assign(track, palette.TRACK_STEEL))
 
     # Eight small road wheels a side rather than the Sherman's six larger
-    # ones. Individually unresolvable, but the pitch of the row differs
-    # enough to change the texture of the vehicle's lower edge.
+    # ones, evenly pitched. Individually unresolvable, but the pitch of the
+    # row differs enough to change the texture of the vehicle's lower edge.
     for wheel in running_gear.bogie_row(
         "wheel",
         y_positions=WHEEL_Y,
@@ -156,27 +199,88 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     meshbuild.bevel(superstructure, width=0.04, segments=2)
     parts.append(assign(superstructure, palette.GERMAN_DUNKELGELB))
 
+    # Track guards, one over each track, running the length of the hull.
+    # Dusty rather than base dunkelgelb, like every low surface in the set:
+    # they collect what the tracks throw up. It also matters for value. The
+    # guards sit low and largely in the hull's and the skirts' shadow, and
+    # replacing the first model's broad sunlit roof with them pulled the
+    # vehicle's mean below the terrain, which ADR-004 forbids.
+    guard_length = GUARD_REAR_Y - GUARD_FRONT_Y
+    guard_inner_x = HULL_WIDTH / 2.0
+    guard_outer_x = TRACK_X + TRACK_WIDTH / 2.0 + 0.02
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        guard = meshbuild.box(
+            f"track_guard_{side}",
+            (guard_outer_x - guard_inner_x, guard_length, GUARD_THICKNESS),
+            (
+                sign * (guard_inner_x + guard_outer_x) / 2.0,
+                (GUARD_FRONT_Y + GUARD_REAR_Y) / 2.0,
+                GUARD_Z + GUARD_THICKNESS / 2.0,
+            ),
+        )
+        parts.append(assign(guard, palette.GERMAN_DUNKELGELB_DUSTY))
+
     # --- Schuerzen ----------------------------------------------------------
-    for side, sign in (("r", 1.0), ("l", -1.0)):
+    # Panels hung from a rail, the rail carried on brackets from the
+    # superstructure side. The gap between panel and hull is real; the
+    # brackets are what make it read as deliberate.
+    skirt_length = SKIRT_REAR_Y - SKIRT_FRONT_Y
+    skirt_centre_y = (SKIRT_FRONT_Y + SKIRT_REAR_Y) / 2.0
+    for side, sign in (("l", 1.0), ("r", -1.0)):
         skirt = meshbuild.box(
             f"skirt_{side}",
-            (SKIRT_THICKNESS, 4.80, SKIRT_TOP_Z - SKIRT_BOTTOM_Z),
-            (sign * SKIRT_X, 0.05, (SKIRT_TOP_Z + SKIRT_BOTTOM_Z) / 2.0),
+            (SKIRT_THICKNESS, skirt_length, SKIRT_TOP_Z - SKIRT_BOTTOM_Z),
+            (sign * SKIRT_X, skirt_centre_y, (SKIRT_TOP_Z + SKIRT_BOTTOM_Z) / 2.0),
         )
         parts.append(assign(skirt, palette.GERMAN_DUNKELGELB_DUSTY))
+
+        rail = meshbuild.box(
+            f"skirt_rail_{side}",
+            (0.06, skirt_length, 0.06),
+            (sign * (SKIRT_X - 0.05), skirt_centre_y, SKIRT_TOP_Z - 0.04),
+        )
+        parts.append(assign(rail, palette.GERMAN_DUNKELGELB))
+
+        bracket_span = SKIRT_X - HULL_WIDTH / 2.0
+        for index, y in enumerate(SKIRT_BRACKET_Y):
+            bracket = meshbuild.box(
+                f"skirt_bracket_{side}{index}",
+                (bracket_span, 0.06, 0.06),
+                (sign * (HULL_WIDTH / 2.0 + bracket_span / 2.0), y, SKIRT_TOP_Z - 0.04),
+            )
+            parts.append(assign(bracket, palette.GERMAN_DUNKELGELB))
 
     # --- turret -------------------------------------------------------------
     turret = meshbuild.extrude_profile("turret", _turret_profile(), TURRET_WIDTH)
     meshbuild.bevel(turret, width=0.04, segments=2)
     parts.append(assign(turret, palette.GERMAN_DUNKELGELB))
 
-    for side, sign in (("r", 1.0), ("l", -1.0)):
+    turret_skirt_height = TURRET_ROOF_Z - TURRET_SKIRT_BOTTOM_Z
+    turret_skirt_z = (TURRET_ROOF_Z + TURRET_SKIRT_BOTTOM_Z) / 2.0
+    turret_skirt_length = TURRET_SKIRT_REAR_Y - TURRET_SKIRT_FRONT_Y
+    for side, sign in (("l", 1.0), ("r", -1.0)):
         turret_skirt = meshbuild.box(
             f"turret_skirt_{side}",
-            (SKIRT_THICKNESS, 1.70, 0.58),
-            (sign * 1.14, -0.05, 1.90),
+            (SKIRT_THICKNESS, turret_skirt_length, turret_skirt_height),
+            (sign * TURRET_SKIRT_X, (TURRET_SKIRT_FRONT_Y + TURRET_SKIRT_REAR_Y) / 2.0, turret_skirt_z),
         )
         parts.append(assign(turret_skirt, palette.GERMAN_DUNKELGELB_DUSTY))
+
+        standoff_span = TURRET_SKIRT_X - TURRET_WIDTH / 2.0 + 0.05
+        for index, y in enumerate((-0.35, 0.55)):
+            standoff = meshbuild.box(
+                f"turret_standoff_{side}{index}",
+                (standoff_span, 0.06, 0.06),
+                (sign * (TURRET_SKIRT_X - standoff_span / 2.0), y, turret_skirt_z + 0.12),
+            )
+            parts.append(assign(standoff, palette.GERMAN_DUNKELGELB))
+
+    turret_skirt_back = meshbuild.box(
+        "turret_skirt_back",
+        (TURRET_SKIRT_X * 2.0, SKIRT_THICKNESS, turret_skirt_height),
+        (0.0, TURRET_SKIRT_REAR_Y, turret_skirt_z),
+    )
+    parts.append(assign(turret_skirt_back, palette.GERMAN_DUNKELGELB_DUSTY))
 
     cupola = meshbuild.cylinder(
         "cupola", 0.36, 0.30, center=(0.0, 0.58, TURRET_ROOF_Z + 0.15), axis="Z", segments=12
@@ -185,9 +289,17 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     parts.append(assign(cupola, palette.GERMAN_DUNKELGELB))
 
     # --- gun ----------------------------------------------------------------
-    mantlet = meshbuild.box("mantlet", (1.10, 0.34, 0.62), (0.0, TURRET_FRONT_Y - 0.10, GUN_Z))
-    meshbuild.bevel(mantlet, width=0.035, segments=2)
+    # A narrow box mantlet with a cylindrical sleeve ahead of it, both far
+    # smaller than the first model's 1.1 m slab.
+    mantlet = meshbuild.box("mantlet", (0.56, 0.20, 0.30), (0.0, TURRET_FRONT_Y - 0.08, GUN_Z))
+    meshbuild.bevel(mantlet, width=0.03, segments=2)
     parts.append(assign(mantlet, palette.GERMAN_DUNKELGELB))
+
+    sleeve = meshbuild.cylinder(
+        "gun_sleeve", 0.17, 0.42, center=(0.0, TURRET_FRONT_Y - 0.39, GUN_Z), axis="Y", segments=12
+    )
+    meshbuild.shade_smooth(sleeve, angle=50.0)
+    parts.append(assign(sleeve, palette.GERMAN_DUNKELGELB))
 
     barrel = meshbuild.cylinder(
         "barrel",
@@ -216,24 +328,39 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     parts.append(assign(brake, palette.GUN_STEEL))
 
     # --- stowage ------------------------------------------------------------
-    stowage_box = meshbuild.box("stowage_box", (1.05, 0.44, 0.34), (0.0, 0.80, TURRET_ROOF_Z - 0.10))
+    # The stowage bin fills the space behind the turret inside its skirts.
+    stowage_box = meshbuild.box(
+        "stowage_box", (1.30, TURRET_SKIRT_REAR_Y - TURRET_REAR_Y, 0.34),
+        (0.0, (TURRET_REAR_Y + TURRET_SKIRT_REAR_Y) / 2.0, TURRET_ROOF_Z - 0.19),
+    )
     meshbuild.bevel(stowage_box, width=0.03, segments=2)
     parts.append(assign(stowage_box, palette.GERMAN_DUNKELGELB_DUSTY))
 
-    for index, x in enumerate((-0.80, 0.80)):
-        spare_track = meshbuild.box(
-            f"spare_track_{index}", (0.46, 0.10, 0.30), (x, -2.42, 1.32)
+    # Spare track links hung across the nose, as the front view shows: a
+    # wide run on the lower nose plate and a shorter one on the plate above.
+    # Rusted brown, as the reference draws them, not bare dark steel: two
+    # bands this size in near-black were enough on their own to pull the
+    # tank's mean value below the terrain.
+    nose_plate = ((HULL_FRONT_Y, 0.72), (-2.50, HULL_DECK_Z))
+    driver_plate = ((SUPER_FRONT_Y, HULL_DECK_Z), (SUPER_FRONT_TOP_Y, SUPER_ROOF_Z))
+    for index, (plate, width) in enumerate(((nose_plate, 1.25), (driver_plate, 0.95))):
+        links = meshbuild.slope_plate_profile(
+            plate[0], plate[1], position=0.45, half_length=0.14, thickness=0.09
         )
-        parts.append(assign(spare_track, palette.TRACK_STEEL))
+        spare_track = meshbuild.extrude_profile(f"spare_track_{index}", links, width)
+        parts.append(assign(spare_track, palette.EXHAUST_RUST))
 
     # --- camouflage and markings -------------------------------------------
     # Irregular low-sided discs stand in for sprayed camo patches. They are
     # only applied to the horizontal surfaces, because those are the ones the
     # game camera sees, and they are kept clear of the cross.
+    # Each roof patch stays inside the superstructure's half-width of 0.925.
+    # They were laid out for the first model's 2.88 m roof, and on the
+    # narrower one three of them hung off its edge in mid-air.
     camo_patches = (
-        ("camo_a", 0.66, (0.55, -1.78), SUPER_ROOF_Z, palette.GERMAN_CAMO_GREEN, 11),
-        ("camo_b", 0.52, (-0.72, -2.08), SUPER_ROOF_Z, palette.GERMAN_CAMO_BROWN, 23),
-        ("camo_c", 0.56, (-0.58, 2.16), SUPER_ROOF_Z, palette.GERMAN_CAMO_GREEN, 37),
+        ("camo_a", 0.45, (0.40, -1.70), SUPER_ROOF_Z, palette.GERMAN_CAMO_GREEN, 11),
+        ("camo_b", 0.40, (-0.45, -2.05), SUPER_ROOF_Z, palette.GERMAN_CAMO_BROWN, 23),
+        ("camo_c", 0.45, (-0.40, 2.10), SUPER_ROOF_Z, palette.GERMAN_CAMO_GREEN, 37),
         ("camo_d", 0.46, (0.40, -0.28), TURRET_ROOF_Z, palette.GERMAN_CAMO_BROWN, 51),
     )
     for name, radius, center, z, swatch, seed in camo_patches:

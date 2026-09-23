@@ -1,197 +1,254 @@
-"""Bedford OY 3-ton general service lorry, British, 1944.
+"""Bedford QLD 3-ton 4x4 general service lorry, British, 1944.
 
-The lorry is the easiest vehicle in the set to make legible and it is worth
-saying why, because the reason generalises.
+The QL is a forward-control lorry: the driver sits over the engine in a short
+flat-fronted cab, with no bonnet ahead of it, and that blunt cab-over front
+is the thing that makes it a QL rather than any other three-tonner. An
+earlier version of this asset was an OY, the bonneted 4x2, and read as a
+generic lorry.
 
-Every other British vehicle here is dark olive on a lighter field. The
-Bedford carries a canvas tilt over its cargo bed, and canvas is *pale* --
-pale enough to sit above the terrain in value where the tanks sit below it.
-So the lorry is the one Allied vehicle that reads as a light object, and it
-reads as one instantly, from any angle, at any size, with no help from
-markings at all.
+Its other characteristics, and the model is built around them:
 
-That gives the asset set a useful third value band: German vehicles light and
-warm, British armour dark and cool, British soft-skin transport light and
-neutral. A player can tell a supply column from an armoured one before
-resolving a single vehicle's shape, which is exactly the kind of information
-a wargame wants to give away cheaply.
+1. **A short, tall cab** that stops well short of the body behind it, with a
+   gap between the two where the spare wheel stands upright.
+2. **A square tilt.** Flat sides and a flat roof with only small rounded
+   corners, over a body exactly as wide. Not a half-round arch.
+3. **Single large wheels all round**, 4x4, the front pair under the cab and
+   set high in their arches.
+4. **The roof hatch.** A ring on the cab roof over the passenger's seat,
+   on the left: the observation hatch. It is the one one-sided feature big
+   enough to see, so it doubles as the mirror check.
 
-The tilt is also the tallest thing in the ground set at 3 m, taller than
-either tank, so it has a longer shadow and breaks a skyline. The silhouette
-is therefore built around it: a tall pale arched box with a smaller darker
-cab in front, which is a shape nothing else in the set resembles.
+The canvas tilt is a pale khaki-green, distinctly a different green from the
+paint. It is still the tallest and lightest mass in the British set, so the
+lorry reads as a light object where the tanks read as dark ones: a supply
+column can be told from an armoured one before any vehicle's shape resolves.
+
+No recognition star. Soft-skins carried their stars on their sides, too small
+to read here, and the aerial star on a cab roof was never right for this
+vehicle.
+
+Dimensions are measured from reference/bedfordfourview.jpg at 81.0 px/m,
+which makes its side view the published 5.99 m long and its plan view 2.30 m
+wide against a published 2.26.
 """
 
 from __future__ import annotations
 
 import bpy
 
-from ..core import assembly, markings, meshbuild, palette
+from ..core import assembly, meshbuild, palette
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
-FRONT_Y = -3.075
-REAR_Y = 3.075
+FRONT_Y = -2.995
+REAR_Y = 2.995
 
-CHASSIS_WIDTH = 2.00
-CHASSIS_TOP_Z = 1.12
-CHASSIS_FLOOR_Z = 0.62
+# --- running gear -----------------------------------------------------------
 
-BONNET_REAR_Y = -2.10
-BONNET_TOP_Z = 1.78
-CAB_REAR_Y = -1.20
-CAB_ROOF_Z = 2.24
-CAB_WIDTH = 2.10
+WHEEL_RADIUS = 0.50
+WHEEL_WIDTH = 0.28
+WHEEL_X = 0.86
+FRONT_AXLE_Y = -2.00
+REAR_AXLE_Y = 1.65           # a 3.65 m wheelbase
 
-BED_FRONT_Y = -1.14
-TILT_WIDTH = 2.26
-TILT_SHOULDER_Z = 1.85       # where the flat sides give way to the arch
-TILT_RADIUS = 1.13           # half the tilt width, giving a true half-round top
+FRAME_WIDTH = 0.95
+FRAME_BOTTOM_Z = 0.62
+FRAME_TOP_Z = 1.02
 
-WHEEL_RADIUS = 0.48
-WHEEL_WIDTH = 0.22
-FRONT_AXLE_Y = -2.05
-REAR_AXLE_Y = 1.78
-FRONT_WHEEL_X = 0.94
-REAR_WHEEL_INNER_X = 0.74
-REAR_WHEEL_OUTER_X = 0.98
+# --- cab --------------------------------------------------------------------
+
+CAB_WIDTH = 1.73
+CAB_REAR_Y = -1.39
+CAB_ROOF_Z = 2.59
+CAB_BOTTOM_Z = 0.95
+
+# The wheel arch cut into the cab side, high over the front tyre: centred on
+# the cab's bottom edge, so it rises straight out of it with no step.
+ARCH_CENTER = (FRONT_AXLE_Y, CAB_BOTTOM_Z)
+ARCH_RADIUS = 0.45
+
+GRILLE_WIDTH = 0.74
+MUDGUARD_X = 0.90
+MUDGUARD_WIDTH = 0.40
+
+# The observation hatch ring on the cab roof, to port (+X). In the plan view
+# its inner edge just reaches the centre line.
+HATCH_CENTER = (0.38, -1.85)
+HATCH_RADIUS = 0.33
+
+# --- body and tilt ----------------------------------------------------------
+
+BODY_WIDTH = 2.26
+BODY_FRONT_Y = -0.93
+BODY_REAR_Y = 2.90
+BODY_FLOOR_Z = 1.02
+BODY_TOP_Z = 1.87
+TILT_ROOF_Z = 2.99
+
+# Standing upright between cab and body, on the starboard side, with its
+# axle fore and aft. The tool locker sits beside it to port.
+SPARE_WHEEL_CENTER = (-0.52, -1.14, 1.55)
 
 
-def _chassis_profile() -> list[tuple[float, float]]:
-    """The chassis rail and bed floor, running the full length under everything."""
+def _cab_profile() -> list[tuple[float, float]]:
+    """The cab's side outline, including the arch over the front wheel.
+
+    Read from the bottom of the nose: up the flat front, back over the rounded
+    top of the grille cowl to the near-upright windscreen, over the roof, down
+    the back of the cab, then forward along its bottom edge and up and over
+    the wheel arch.
+    """
+    arch = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS, 0.0, 180.0, segments=10)
     return [
-        (FRONT_Y + 0.10, CHASSIS_FLOOR_Z),
-        (FRONT_Y + 0.10, CHASSIS_TOP_Z),
-        (REAR_Y, CHASSIS_TOP_Z),
-        (REAR_Y, CHASSIS_FLOOR_Z),
+        (-2.78, 0.85),
+        (-2.85, 1.00),
+        (-2.85, 1.60),
+        (-2.66, 1.90),
+        (-2.50, 1.95),
+        (-2.45, 2.42),
+        (-2.35, 2.55),
+        (-2.20, CAB_ROOF_Z),
+        (-1.50, CAB_ROOF_Z),
+        (CAB_REAR_Y, 2.50),
+        (CAB_REAR_Y, CAB_BOTTOM_Z),
+        (ARCH_CENTER[0] + ARCH_RADIUS, CAB_BOTTOM_Z),
+        *arch,
+        (ARCH_CENTER[0] - ARCH_RADIUS, CAB_BOTTOM_Z),
     ]
 
 
-def _bonnet_profile() -> list[tuple[float, float]]:
-    """The engine cover, sloping up from the radiator to the windscreen."""
-    return [
-        (FRONT_Y, CHASSIS_TOP_Z),
-        (FRONT_Y, BONNET_TOP_Z - 0.16),
-        (FRONT_Y + 0.55, BONNET_TOP_Z),
-        (BONNET_REAR_Y, BONNET_TOP_Z),
-        (BONNET_REAR_Y, CHASSIS_TOP_Z),
-    ]
+def _mudguard_profile() -> list[tuple[float, float]]:
+    """A curved mudguard over the front wheel, following the cab's arch."""
+    outer = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS + 0.06, 0.0, 180.0, segments=10)
+    inner = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS - 0.03, 180.0, 0.0, segments=10)
+    return [*outer, *inner]
 
 
-def build(spec: VehicleSpec) -> list[bpy.types.Object]:
-    """Build the Bedford and return its painted parts, ready to be joined."""
+def _running_gear() -> list[bpy.types.Object]:
+    """Four single wheels and the chassis frame."""
     parts: list[bpy.types.Object] = []
 
-    # --- wheels -------------------------------------------------------------
-    # Twin rears, which is both correct for a 3-tonner and a useful cue: a
-    # doubled dark patch at the back is visible from above and distinguishes
-    # a lorry from a staff car at sizes where nothing else does.
-    wheel_stations: list[tuple[str, float, float]] = [
-        ("front_r", FRONT_WHEEL_X, FRONT_AXLE_Y),
-        ("front_l", -FRONT_WHEEL_X, FRONT_AXLE_Y),
-        ("rear_ri", REAR_WHEEL_INNER_X, REAR_AXLE_Y),
-        ("rear_ro", REAR_WHEEL_OUTER_X, REAR_AXLE_Y),
-        ("rear_li", -REAR_WHEEL_INNER_X, REAR_AXLE_Y),
-        ("rear_lo", -REAR_WHEEL_OUTER_X, REAR_AXLE_Y),
-    ]
-    for name, x, y in wheel_stations:
-        wheel = meshbuild.cylinder(
-            f"wheel_{name}", WHEEL_RADIUS, WHEEL_WIDTH,
-            center=(x, y, WHEEL_RADIUS), axis="X", segments=14,
-        )
-        meshbuild.shade_smooth(wheel)
-        parts.append(assign(wheel, palette.RUBBER))
+    for axle, y in (("front", FRONT_AXLE_Y), ("rear", REAR_AXLE_Y)):
+        for side, sign in (("l", 1.0), ("r", -1.0)):
+            wheel = meshbuild.cylinder(
+                f"wheel_{axle}_{side}", WHEEL_RADIUS, WHEEL_WIDTH,
+                center=(sign * WHEEL_X, y, WHEEL_RADIUS), axis="X", segments=16,
+            )
+            meshbuild.shade_smooth(wheel)
+            parts.append(assign(wheel, palette.RUBBER))
 
-    # --- chassis and cab ----------------------------------------------------
-    chassis = meshbuild.extrude_profile("chassis", _chassis_profile(), CHASSIS_WIDTH)
-    meshbuild.bevel(chassis, width=0.03, segments=2)
-    parts.append(assign(chassis, palette.BRITISH_OLIVE_DUSTY))
-
-    bonnet = meshbuild.extrude_profile("bonnet", _bonnet_profile(), 1.72)
-    meshbuild.bevel(bonnet, width=0.04, segments=2)
-    parts.append(assign(bonnet, palette.BRITISH_OLIVE))
-
-    radiator = meshbuild.box("radiator", (1.30, 0.10, 0.54), (0.0, FRONT_Y - 0.02, 1.38))
-    parts.append(assign(radiator, palette.MARKING_BLACK))
-
-    cab = meshbuild.box(
-        "cab",
-        (CAB_WIDTH, BONNET_REAR_Y - CAB_REAR_Y, CAB_ROOF_Z - CHASSIS_TOP_Z),
-        (0.0, (BONNET_REAR_Y + CAB_REAR_Y) / 2.0, (CAB_ROOF_Z + CHASSIS_TOP_Z) / 2.0),
+    frame = meshbuild.box(
+        "frame",
+        (FRAME_WIDTH, BODY_REAR_Y - (FRONT_Y + 0.25), FRAME_TOP_Z - FRAME_BOTTOM_Z),
+        (0.0, (BODY_REAR_Y + FRONT_Y + 0.25) / 2.0, (FRAME_TOP_Z + FRAME_BOTTOM_Z) / 2.0),
     )
-    meshbuild.bevel(cab, width=0.045, segments=2)
+    parts.append(assign(frame, palette.BRITISH_OLIVE_DUSTY))
+
+    bumper = meshbuild.box("bumper", (1.90, 0.12, 0.16), (0.0, -2.86, 0.76))
+    meshbuild.bevel(bumper, width=0.02, segments=2)
+    parts.append(assign(bumper, palette.BRITISH_OLIVE))
+
+    return parts
+
+
+def _cab() -> list[bpy.types.Object]:
+    """Cab, grille, glazing, mudguards, lamps and the roof hatch."""
+    parts: list[bpy.types.Object] = []
+
+    cab = meshbuild.extrude_profile("cab", _cab_profile(), CAB_WIDTH)
+    meshbuild.bevel(cab, width=0.05, segments=2)
     parts.append(assign(cab, palette.BRITISH_OLIVE))
 
-    windscreen = meshbuild.box(
-        "windscreen", (CAB_WIDTH - 0.24, 0.07, 0.52), (0.0, BONNET_REAR_Y - 0.02, CAB_ROOF_Z - 0.34)
-    )
+    grille = meshbuild.box("grille", (GRILLE_WIDTH, 0.04, 0.60), (0.0, -2.87, 1.30))
+    parts.append(assign(grille, palette.MARKING_BLACK))
+
+    windscreen = meshbuild.box("windscreen", (1.40, 0.04, 0.42), (0.0, -2.49, 2.17))
     parts.append(assign(windscreen, palette.GLASS))
 
-    for index, x in enumerate((-1.0, 1.0)):
-        mudguard = meshbuild.box(
-            f"mudguard_{index}", (0.36, 1.20, 0.14), (x * 0.96, FRONT_AXLE_Y, WHEEL_RADIUS + 0.42)
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        window = meshbuild.box(
+            f"side_window_{side}", (0.04, 0.80, 0.42), (sign * CAB_WIDTH / 2.0, -1.98, 2.16)
         )
-        meshbuild.bevel(mudguard, width=0.03, segments=2)
+        parts.append(assign(window, palette.GLASS))
+
+        mudguard = meshbuild.extrude_profile(
+            f"mudguard_{side}", _mudguard_profile(), MUDGUARD_WIDTH, x_center=sign * MUDGUARD_X
+        )
+        meshbuild.shade_smooth(mudguard, angle=30.0)
         parts.append(assign(mudguard, palette.BRITISH_OLIVE))
 
         headlamp = meshbuild.cylinder(
-            f"headlamp_{index}", 0.13, 0.07,
-            center=(x * 0.80, FRONT_Y - 0.02, 1.34), axis="Y", segments=10,
+            f"headlamp_{side}", 0.12, 0.10,
+            center=(sign * 0.93, -2.62, 0.97), axis="Y", segments=10,
         )
         meshbuild.shade_smooth(headlamp)
         parts.append(assign(headlamp, palette.GLASS))
 
-    # --- cargo bed and tilt -------------------------------------------------
-    bed_length = REAR_Y - BED_FRONT_Y
-    bed_center_y = (REAR_Y + BED_FRONT_Y) / 2.0
-
-    # The tilt is a flat-sided box with a true half-round top, which is what a
-    # canvas cover stretched over hoops actually is. The half cylinder is
-    # buried to its axis in the box below it, so only the arch shows.
-    tilt_body = meshbuild.box(
-        "tilt_body",
-        (TILT_WIDTH, bed_length, TILT_SHOULDER_Z - CHASSIS_TOP_Z),
-        (0.0, bed_center_y, (TILT_SHOULDER_Z + CHASSIS_TOP_Z) / 2.0),
+    # The one part painted in the dark olive, so the mirror test can find it.
+    hatch = meshbuild.cylinder(
+        "roof_hatch", HATCH_RADIUS, 0.10,
+        center=(HATCH_CENTER[0], HATCH_CENTER[1], CAB_ROOF_Z + 0.05), axis="Z", segments=16,
     )
-    parts.append(assign(tilt_body, palette.BRITISH_CANVAS))
+    meshbuild.shade_smooth(hatch, angle=50.0)
+    parts.append(assign(hatch, palette.BRITISH_OLIVE_DARK))
 
-    tilt_arch = meshbuild.cylinder(
-        "tilt_arch", TILT_RADIUS, bed_length,
-        center=(0.0, bed_center_y, TILT_SHOULDER_Z), axis="Y", segments=20,
+    return parts
+
+
+def _between_cab_and_body() -> list[bpy.types.Object]:
+    """The upright spare wheel and the tool locker beside it."""
+    parts: list[bpy.types.Object] = []
+
+    spare = meshbuild.cylinder(
+        "spare_wheel", WHEEL_RADIUS, 0.26, center=SPARE_WHEEL_CENTER, axis="Y", segments=16
     )
-    meshbuild.shade_smooth(tilt_arch, angle=50.0)
-    parts.append(assign(tilt_arch, palette.BRITISH_CANVAS))
+    meshbuild.shade_smooth(spare)
+    parts.append(assign(spare, palette.RUBBER))
 
-    # Hoop ribs, as shallow raised bands. They do nothing at 32 px and a great
-    # deal at 96, where an unbroken canvas arch otherwise looks like moulded
-    # plastic rather than fabric over a frame.
-    for index in range(4):
-        offset = BED_FRONT_Y + bed_length * (index + 0.6) / 4.4
-        rib = meshbuild.cylinder(
-            f"tilt_rib_{index}", TILT_RADIUS + 0.035, 0.07,
-            center=(0.0, offset, TILT_SHOULDER_Z), axis="Y", segments=20,
-        )
-        meshbuild.shade_smooth(rib, angle=50.0)
-        parts.append(assign(rib, palette.BRITISH_CANVAS))
+    locker = meshbuild.box("tool_locker", (0.85, 0.26, 0.62), (0.45, -1.14, 1.34))
+    meshbuild.bevel(locker, width=0.02, segments=2)
+    parts.append(assign(locker, palette.BRITISH_OLIVE))
 
-    tailgate = meshbuild.box(
-        "tailgate", (TILT_WIDTH - 0.10, 0.10, 0.62), (0.0, REAR_Y - 0.05, CHASSIS_TOP_Z + 0.30)
+    return parts
+
+
+def _body() -> list[bpy.types.Object]:
+    """The cargo body, the square tilt over it, and the open back."""
+    parts: list[bpy.types.Object] = []
+    length = BODY_REAR_Y - BODY_FRONT_Y
+    centre_y = (BODY_FRONT_Y + BODY_REAR_Y) / 2.0
+
+    body = meshbuild.box(
+        "body",
+        (BODY_WIDTH, length, BODY_TOP_Z - BODY_FLOOR_Z),
+        (0.0, centre_y, (BODY_TOP_Z + BODY_FLOOR_Z) / 2.0),
     )
-    meshbuild.bevel(tailgate, width=0.03, segments=2)
-    parts.append(assign(tailgate, palette.BRITISH_OLIVE))
+    meshbuild.bevel(body, width=0.03, segments=2)
+    parts.append(assign(body, palette.BRITISH_OLIVE))
 
-    # The dark rear opening under the tilt, which reads as depth from behind
-    # and keeps the tail from being a flat pale slab.
-    rear_shadow = meshbuild.box(
-        "rear_opening", (TILT_WIDTH - 0.24, 0.06, 0.78), (0.0, REAR_Y - 0.12, CHASSIS_TOP_Z + 1.02)
+    # Square in section: flat sides and roof, with only a small radius where
+    # they meet. The first model gave it a half-round top, which is a
+    # different kind of cover.
+    tilt = meshbuild.box(
+        "tilt",
+        (BODY_WIDTH, length, TILT_ROOF_Z - BODY_TOP_Z),
+        (0.0, centre_y, (TILT_ROOF_Z + BODY_TOP_Z) / 2.0),
     )
-    parts.append(assign(rear_shadow, palette.MARKING_BLACK))
+    meshbuild.bevel(tilt, width=0.14, segments=3)
+    parts.append(assign(tilt, palette.BRITISH_TILT_GREEN))
 
-    # The recognition star goes on the cab roof: the only flat horizontal
-    # British-olive surface the game camera reliably sees on this vehicle,
-    # and it would be invisible on the pale tilt.
-    star = markings.star("star", 0.52, CAB_ROOF_Z, center=(0.0, -1.66))
-    parts.append(assign(star, palette.MARKING_WHITE))
+    # The dark opening under the rolled rear flap, which reads as depth from
+    # behind and keeps the tail from being a flat pale slab.
+    opening = meshbuild.box(
+        "rear_opening", (BODY_WIDTH - 0.30, 0.04, 0.70), (0.0, BODY_REAR_Y + 0.01, BODY_TOP_Z + 0.40)
+    )
+    parts.append(assign(opening, palette.MARKING_BLACK))
 
-    # One rigid body: nothing on this vehicle moves independently.
-    return assembly.single(parts)
+    return parts
+
+
+def build(spec: VehicleSpec) -> list[bpy.types.Object]:
+    """Build the Bedford as one rigid body: nothing on it moves independently."""
+    return assembly.single(
+        [*_running_gear(), *_cab(), *_between_cab_and_body(), *_body()]
+    )

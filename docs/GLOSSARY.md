@@ -31,6 +31,18 @@ not only a hue.
 into a solid. The main geometry primitive here: a tank hull is a side profile
 with a width, not a stack of boxes.
 
+**Loft** — a solid built by passing a cross-section through a series of
+stations along an axis, each with its own size and position. `loft_ellipse`
+lofts ovals along `Y` (the Typhoon's fuselage, radiator, spinner and
+canopy); `loft_profile` lofts a side-view profile along `X` (its wings and
+tailplanes, whose tips round off). Unlike an extruded profile, a loft can
+change shape along its length.
+
+**Reference overlay** — a model's silhouette rendered orthographically at a
+reference drawing's scale and laid over the drawing by
+`tools/overlay_reference.py`, to show at a glance anything in the wrong
+place. See FDR-001, decision 9.
+
 **Decal lift** — the small vertical offset that keeps a flat marking clear of
 the surface it sits on, so it never z-fights at the ranges the game draws at.
 

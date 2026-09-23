@@ -9,11 +9,11 @@ Five vehicles, built procedurally in Blender and shipped in two forms:
 
 | Vehicle | Faction | Size (W x H x L) | Triangles | Nodes |
 |---------|---------|------------------|-----------|-------|
-| Sherman Firefly VC | British | 2.72 x 2.74 x 7.87 m | 2310 | hull + turret |
+| Sherman Firefly VC | British | 2.72 x 2.81 x 7.80 m | 2074 | hull + turret |
 | Willys MB Jeep | British | 1.54 x 1.61 x 3.35 m | 1298 | hull |
-| Bedford OY 3-ton lorry | British | 2.33 x 3.00 x 6.22 m | 1482 | hull |
-| Panzer IV Ausf. H | German | 3.38 x 2.62 x 7.02 m | 1688 | hull |
-| Hawker Typhoon Mk IB | RAF | 12.67 x 2.59 x 9.73 m | 2408 | hull |
+| Bedford QLD 3-ton 4x4 lorry | British | 2.26 x 2.99 x 5.85 m | 1612 | hull |
+| Panzer IV Ausf. H | German | 3.38 x 2.55 x 7.02 m | 1936 | hull |
+| Hawker Typhoon Mk IB | RAF | 12.67 x 2.72 x 9.73 m | 3376 | hull |
 
 They are designed to be identified at a glance from a high camera at **24-96
 pixels**, against Normandy summer terrain, without looking low-poly or
@@ -176,36 +176,46 @@ same pixel size makes a Jeep the size of a Sherman.
 
 ## Status
 
-**Paused 2026-09-23**, on branch `graphics/vehicle-assets`, unmerged. All five
-vehicles build and validate; 132 tests pass. Work is tracked in git-bug — see
-[the git-bug workflow](docs/git-bug-workflow.md) — and issue `d77052b` carries
-the full resumption notes.
+On branch `graphics/vehicle-assets`, unmerged. All five vehicles build and
+validate; 133 tests pass. Work is tracked in git-bug — see
+[the git-bug workflow](docs/git-bug-workflow.md).
 
-An accuracy pass is **partly through**. The governing rule for it came out of
+An accuracy pass is **nearly done**. The governing rule for it came out of
 review and is worth repeating, because it overrides earlier decisions:
 
 > A simple shape still has to be recognisable to someone who knows the
 > original, so it must carry the distinctive characteristics of the design.
 
-Where that conflicts with a legibility tweak, accuracy wins. Two first-pass
-optimisations have already been reversed under it.
+Where that conflicts with a legibility tweak, accuracy wins. Four vehicles
+have now been measured against reference drawings and checked with
+`tools/overlay_reference.py`.
 
 | Vehicle | State |
 |---------|-------|
-| Sherman Firefly | Reworked, three rounds. Done. |
-| Hawker Typhoon | Reworked. One item left: the spinner may be back to front. |
-| Bedford lorry | Not started. Remove the star; the tilt should be square in section and a distinctly different green. |
-| Willys Jeep | Not started. Fold the windscreen down, or make the glass genuinely transparent. |
-| Panzer IV | Not started. Hull should sit inboard of the tracks; the Schürzen read as floating. |
+| Sherman Firefly | Re-measured against a four-view. Sharp final-drive nose, 35 degree glacis, corrected bogie spacing, and its turret roof un-mirrored. |
+| Hawker Typhoon | Re-measured against a three-view. Oval fuselage, faired radiator, larger forward-facing spinner, wing and tailplane moved forward about 0.8 m, rounded tips. |
+| Bedford lorry | Rebuilt as a QLD (it was an OY). Forward-control cab, square green tilt, no star. |
+| Panzer IV | Re-measured against two Ausf. H drawings. Hull and superstructure set between the tracks with track guards; Schürzen on rails and brackets; turret Schürzen wrap the turret. |
+| Willys Jeep | Not started. Fold the windscreen down, or make the glass genuinely transparent. No reference drawing yet. |
 
 Decisions already taken, so they are not reopened by accident:
 
+- **`+X` is the vehicle's left.** It was documented as the right until
+  [ADR-007](docs/adr/ADR-007-plus-x-is-port.md), and the Firefly's turret roof
+  had been built mirrored because of it.
 - **No propeller haze disc.** The Typhoon's propeller is a spinner only. This
   keeps ADR-003's no-alpha rule intact across the whole set.
 - **Recognition marking is the star-in-circle**, drawn as a star inside a
-  *ring* with hull colour showing between — not a filled disc.
-- **The Bedford's star is still to be removed.** The circle decision was about
-  the form of the marking where one is carried, not about reinstating it.
+  *ring* with hull colour showing between — not a filled disc. The Bedford
+  carries none.
+
+Known weak points:
+
+- The Panzer IV's sprite passes the faction luminance rule
+  ([ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md))
+  by 0.0001. Setting its hull between the tracks replaced a broad sunlit roof
+  with shadowed track guards.
+- The hero preview camera crops the Bedford's tilt.
 
 Also outstanding: no game code, no Bevy-side verification of the axis
 convention (the one unverified link in the chain — see

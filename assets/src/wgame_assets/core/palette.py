@@ -139,7 +139,11 @@ BRITISH_OLIVE = Swatch("british_olive", "#3f5340", roughness=0.86)
 BRITISH_OLIVE_TURRET = Swatch("british_olive_turret", "#4b6049", roughness=0.84)
 BRITISH_OLIVE_DUSTY = Swatch("british_olive_dusty", "#5a6549", roughness=0.92)
 BRITISH_OLIVE_DARK = Swatch("british_olive_dark", "#31412f", roughness=0.86)
-BRITISH_CANVAS = Swatch("british_canvas", "#b8ad8e", roughness=0.95)
+# The lorry's canvas tilt: a pale khaki-green, distinctly a different green
+# from the paint rather than the neutral stone it once was. It stays well
+# above the terrain in value (0.33 against 0.18), so the lorry still reads as
+# the one light object in the British set; only its hue has moved.
+BRITISH_TILT_GREEN = Swatch("british_tilt_green", "#98a070", roughness=0.95)
 
 
 # --- German ------------------------------------------------------------------
@@ -186,7 +190,7 @@ ALLIED_SWATCHES = (BRITISH_OLIVE, BRITISH_OLIVE_TURRET, BRITISH_OLIVE_DARK)
 GERMAN_SWATCHES = (GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY)
 
 ALL_SWATCHES: tuple[Swatch, ...] = (
-    BRITISH_OLIVE, BRITISH_OLIVE_TURRET, BRITISH_OLIVE_DUSTY, BRITISH_OLIVE_DARK, BRITISH_CANVAS,
+    BRITISH_OLIVE, BRITISH_OLIVE_TURRET, BRITISH_OLIVE_DUSTY, BRITISH_OLIVE_DARK, BRITISH_TILT_GREEN,
     GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY, GERMAN_CAMO_GREEN, GERMAN_CAMO_BROWN,
     RAF_DARK_GREEN, RAF_OCEAN_GREY, RAF_SKY_UNDERSIDE,
     TRACK_STEEL, RUBBER, GUN_STEEL, EXHAUST_RUST, GLASS, PROP_BLADE,

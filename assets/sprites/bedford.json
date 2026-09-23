@@ -1,6 +1,6 @@
 {
   "vehicle": "bedford",
-  "display_name": "Bedford OY 3-ton lorry",
+  "display_name": "Bedford QLD 3-ton 4x4 lorry",
   "faction": "british",
   "sheet": "bedford.png",
   "sheet_size": [
@@ -12,8 +12,8 @@
   "rows": 4,
   "heading_count": 16,
   "heading_step_degrees": 22.5,
-  "world_extent_metres": 7.105026,
-  "metres_per_pixel": 0.02775401,
+  "world_extent_metres": 6.655526,
+  "metres_per_pixel": 0.02599815,
   "pivot": [
     128.0,
     128.0

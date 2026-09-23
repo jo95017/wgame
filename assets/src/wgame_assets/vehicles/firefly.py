@@ -11,11 +11,12 @@ who knows the original. For a Sherman that means four things, and the hull is
 built around them:
 
 1. **A large sloped glacis.** The front plate is the dominant feature of the
-   hull, not a chamfer on a box. It runs at about 43 degrees and covers most
-   of the front of the vehicle.
-2. **A rounded cast nose.** The three-piece final drive housing is bolted
-   across the front, low and protruding, and it is the reason a Sherman's
-   front never reads as a flat wedge.
+   hull, not a chamfer on a box. It lies back at 35 degrees from horizontal,
+   56 from vertical, and covers most of the front of the vehicle.
+2. **A sharp cast nose.** The one-piece final drive housing juts forward
+   below the glacis to a chisel edge, low and well ahead of the plate. An
+   earlier version made it a round drum; the reference drawing has it
+   pointed.
 3. **Hull flush with the tracks.** A Sherman's sponsons extend out to the
    track's outer face. An earlier version narrowed the hull so the tracks
    would show as dark strips from above, which bought a little legibility at
@@ -43,78 +44,88 @@ from ..core import assembly, markings, meshbuild, palette, running_gear
 from ..core.materials import assign
 from ..registry import VehicleSpec
 
+# Dimensions are measured from reference/firefly-fourview.gif: its side and
+# plan views at 347.6 px/m, which makes the plan view 2.67 m wide and the
+# side view 7.76 m long over the gun. Its front view is drawn at a different
+# scale and is not used for measurement.
+
 # --- hull -------------------------------------------------------------------
 # The hull is flush with the track outer faces, which is what a Sherman
 # actually looks like: 2.62 m over the sponsons against tracks 2.67 m over
 # their outer edges. The tracks read as a thin dark line at the very edge of
 # the plan view rather than as separate strips either side of a narrow box.
 
-HULL_REAR_Y = 3.135
+HULL_REAR_Y = 3.04
 HULL_WIDTH = 2.62
 HULL_FLOOR_Z = 0.52
-HULL_ROOF_Z = 1.83
-# The hull top is flat over the fighting compartment and then slopes DOWN
-# toward the tail. That rearward slope is a real and quite visible part of a
-# Sherman's side profile.
-#
-# It was flat here for two rounds, justified by a comment claiming the slope
-# was "about 80 mm over two and a half metres, invisible at any supported
-# zoom". Both halves of that were wrong: the 80 mm was asserted from memory
-# and never checked, and "invisible at this zoom" is the wrong test anyway.
-# The rule for this set is that the shape must be recognisable to someone who
-# knows the original, and a flat deck was one of the things making this hull
-# read as a box.
-DECK_BREAK_Y = 0.90           # where the flat compartment roof gives way
-ENGINE_DECK_END_Y = 2.90
-ENGINE_DECK_END_Z = 1.42
-REAR_PLATE_TOP_Z = 1.35
+HULL_ROOF_Z = 2.00
+# The hull top is flat over the driver's compartment and then slopes DOWN
+# toward the tail, from just behind the turret front. That rearward slope is
+# a real and quite visible part of a Sherman's side profile, and the drawing
+# has it falling almost half a metre.
+DECK_BREAK_Y = -0.60          # where the flat roof gives way to the slope
+ENGINE_DECK_END_Y = 2.68
+ENGINE_DECK_END_Z = 1.52
+REAR_PLATE_TOP_Z = 1.28
 
-# The cast final drive housing and the glacis are ONE continuous surface, not
-# a cylinder pushed through a flat plate. Modelling them separately left a
-# hard crease where the two intersected.
-#
-# So the nose is spliced into the hull's own outline as an arc, and the
-# glacis is *derived* as the tangent to that arc rather than positioned
-# independently. Given the casting and an angle, there is exactly one glacis
-# that meets it smoothly, and this computes it - which means the two can
-# never drift back apart into a crease.
-NOSE_CENTER = (-2.60, 0.72)
-NOSE_RADIUS = 0.52
-GLACIS_ANGLE_DEGREES = 43.0   # from horizontal; the real plate is 47 from vertical
+# The glacis runs up from the top of the nose casting at a fixed angle, so
+# its top is derived rather than set: move the casting or change the angle
+# and the plate follows.
+GLACIS_BOTTOM = (-2.53, 1.28)
+GLACIS_ANGLE_DEGREES = 35.0   # from horizontal; 56 from vertical
+
+# The cast final drive housing, from the glacis foot forward to its chisel
+# edge and back underneath. Read point by point off the side view.
+NOSE_OUTLINE = (
+    (-2.80, 1.28),
+    (-3.00, 1.24),
+    (-3.18, 1.12),
+    (-3.30, 0.95),
+    (-3.37, 0.77),            # the chisel edge, well ahead of the plate
+    # The underside rises going back, so the sprocket shows beneath it.
+    (-2.90, 0.86),
+)
 
 # --- running gear -----------------------------------------------------------
 
 TRACK_X = 1.12
 TRACK_WIDTH = 0.42
 TRACK_TOP_Z = 0.98
-TRACK_FRONT_Y = -2.95
-# Carried back nearly flush with the hull tail, so no part of the hull hangs
-# below or behind the track line.
-TRACK_REAR_Y = 3.10
+TRACK_FRONT_Y = -3.15         # round the sprocket, level with the nose
+TRACK_REAR_Y = 2.93           # round the idler, just inside the hull tail
+TRACK_END_HEIGHT = 0.78
+TRACK_GROUND_INSET = 0.75
 
-WHEEL_RADIUS = 0.27
+WHEEL_RADIUS = 0.25
 WHEEL_FACE_X = TRACK_X + TRACK_WIDTH / 2.0
-WHEEL_Y = (-2.28, -1.52, -0.43, 0.33, 1.42, 2.18)
-BOGIE_Y = (-1.90, -0.05, 1.80)
+# Three bogies of two wheels, the rear two further forward than the first
+# model had them: the rear bogie sat almost half a metre too far aft.
+WHEEL_Y = (-2.25, -1.43, -0.69, 0.13, 0.95, 1.75)
+BOGIE_Y = (-1.84, -0.28, 1.35)
 
 # --- turret -----------------------------------------------------------------
 
 TURRET_Y = -0.20
-TURRET_RADIUS = 0.95
-TURRET_TOP_RADIUS = 0.86
-TURRET_HEIGHT = 0.75
+TURRET_RADIUS = 0.97
+TURRET_TOP_RADIUS = 0.70
+TURRET_HEIGHT = 0.65
 TURRET_ROOF_Z = HULL_ROOF_Z + TURRET_HEIGHT
 
 # The counterweight bolts straight onto the back of the round turret. An
 # earlier version put a separate bustle box between the two, which added a
 # third mass behind the turret and turned the Firefly's one distinctive
 # feature into a muddle of blocks.
-COUNTERWEIGHT_FRONT_Y = 0.68
-COUNTERWEIGHT_REAR_Y = 1.38
+# The front face is buried well inside the turret. The turret's sides slope
+# in as they rise, so a box that only just met it at mid-height left a strip
+# of deck showing between the two at the top, visible from above.
+COUNTERWEIGHT_FRONT_Y = 0.45
+COUNTERWEIGHT_REAR_Y = 1.29
+COUNTERWEIGHT_Z = 2.32
+COUNTERWEIGHT_HEIGHT = 0.46
 
 # --- gun --------------------------------------------------------------------
 
-GUN_Z = 2.20
+GUN_Z = 2.32
 MANTLET_Y = -1.12
 BARREL_BREECH_Y = -1.25
 BARREL_MUZZLE_Y = -4.40
@@ -129,46 +140,16 @@ MUZZLE_BRAKE_LENGTH = 0.32
 STAR_RADIUS = 0.46
 
 
-def _glacis_axes() -> tuple[tuple[float, float], tuple[float, float]]:
-    """Unit vectors along the glacis and out of it, in the ``(y, z)`` plane."""
-    angle = math.radians(GLACIS_ANGLE_DEGREES)
-    along = (math.cos(angle), math.sin(angle))      # up the plate, toward the rear
-    return along, (-along[1], along[0])             # outward normal: forward and up
-
-
 def glacis_bottom() -> tuple[float, float]:
-    """Where the glacis meets the nose casting: the point of tangency."""
-    _, normal = _glacis_axes()
-    return (
-        NOSE_CENTER[0] + NOSE_RADIUS * normal[0],
-        NOSE_CENTER[1] + NOSE_RADIUS * normal[1],
-    )
+    """Where the glacis meets the top of the nose casting."""
+    return GLACIS_BOTTOM
 
 
 def glacis_top() -> tuple[float, float]:
     """Where the glacis reaches the hull roof and the flat deck begins."""
-    along, _ = _glacis_axes()
-    bottom = glacis_bottom()
-    travel = (HULL_ROOF_Z - bottom[1]) / along[1]
-    return (bottom[0] + along[0] * travel, HULL_ROOF_Z)
-
-
-def _nose_arc() -> list[tuple[float, float]]:
-    """The nose casting's outline, from the hull floor round up to the glacis.
-
-    The arc stops exactly where the glacis becomes tangent, so the two join
-    with no crease at all.
-    """
-    _, normal = _glacis_axes()
-    tangent_degrees = math.degrees(math.atan2(normal[1], normal[0]))
-
-    # Where the casting drops to floor level, on the forward side.
-    sine = (HULL_FLOOR_Z - NOSE_CENTER[1]) / NOSE_RADIUS
-    floor_degrees = 180.0 - math.degrees(math.asin(sine))
-
-    return meshbuild.arc_points(
-        NOSE_CENTER, NOSE_RADIUS, floor_degrees, tangent_degrees, segments=12
-    )
+    rise = HULL_ROOF_Z - GLACIS_BOTTOM[1]
+    run = rise / math.tan(math.radians(GLACIS_ANGLE_DEGREES))
+    return (GLACIS_BOTTOM[0] + run, HULL_ROOF_Z)
 
 
 def engine_deck_slope() -> tuple[tuple[float, float], tuple[float, float]]:
@@ -195,20 +176,24 @@ def _hull_profile() -> list[tuple[float, float]]:
     """The hull's side outline.
 
     Read from the bottom of the glacis: up the sloped front plate, back along
-    the flat compartment roof, down the sloping engine deck, down the rear
-    plate, then forward along the floor. The floor sits below the track top
-    and is hidden behind the tracks in any side view, which is correct and
-    saves modelling a separate narrower lower hull that nobody can see.
+    the flat roof, down the sloping engine deck, down the rear plates, forward
+    along the floor, then up round the nose casting's chisel edge to where
+    the glacis starts. The floor sits below the track top and is hidden
+    behind the tracks in any side view, which is correct and saves modelling
+    a separate narrower lower hull that nobody can see.
     """
     return [
-        *_nose_arc(),
+        glacis_bottom(),
         glacis_top(),
         (DECK_BREAK_Y, HULL_ROOF_Z),
         (ENGINE_DECK_END_Y, ENGINE_DECK_END_Z),
-        (HULL_REAR_Y, REAR_PLATE_TOP_Z),
-        (HULL_REAR_Y, HULL_FLOOR_Z),
-        # Closes along the floor to the first arc point, which already sits
-        # at floor level at the front of the nose casting.
+        (HULL_REAR_Y, ENGINE_DECK_END_Z),
+        (HULL_REAR_Y - 0.01, REAR_PLATE_TOP_Z),
+        # The lower rear plate slopes in under the tail, above the idler.
+        (HULL_REAR_Y - 0.04, 0.86),
+        (HULL_REAR_Y - 0.24, HULL_FLOOR_Z),
+        (NOSE_OUTLINE[-1][0] + 0.30, HULL_FLOOR_Z),
+        *reversed(NOSE_OUTLINE),
     ]
 
 
@@ -220,7 +205,8 @@ def _build_running_gear() -> list[bpy.types.Object]:
         front_y=TRACK_FRONT_Y,
         rear_y=TRACK_REAR_Y,
         top_z=TRACK_TOP_Z,
-        nose_radius=0.42,
+        nose_radius=TRACK_END_HEIGHT,
+        ground_inset=TRACK_GROUND_INSET,
     )
     for track in running_gear.track_pair("track", profile, width=TRACK_WIDTH, x_center=TRACK_X):
         parts.append(assign(track, palette.TRACK_STEEL))
@@ -277,13 +263,15 @@ def _build_hull() -> list[bpy.types.Object]:
         meshbuild.bevel(hatch, width=0.03, segments=2)
         parts.append(assign(hatch, palette.BRITISH_OLIVE))
 
-    # Applique armour patches over the sponson ammunition stowage: a real
+    # Applique armour over the forward sponson ammunition stowage: a real
     # late-production feature, and a cheap value break on an otherwise blank
-    # hull side.
+    # hull side. The drawing shows one plate on the side it depicts; the
+    # rear pair the first model carried is not there, and there is no
+    # drawing of the other side to justify keeping them.
     half_width = HULL_WIDTH / 2.0
-    for index, (side, y) in enumerate(((-1.0, -0.95), (1.0, -0.95), (-1.0, 0.35), (1.0, 0.35))):
+    for index, side in enumerate((-1.0, 1.0)):
         plate = meshbuild.box(
-            f"applique_{index}", (0.05, 0.72, 0.52), (side * half_width, y, 1.42)
+            f"applique_{index}", (0.05, 0.70, 0.52), (side * half_width, -1.19, 1.58)
         )
         meshbuild.bevel(plate, width=0.02, segments=2)
         parts.append(assign(plate, palette.BRITISH_OLIVE_DUSTY))
@@ -314,8 +302,8 @@ def _build_turret() -> list[bpy.types.Object]:
     weight_length = COUNTERWEIGHT_REAR_Y - COUNTERWEIGHT_FRONT_Y
     counterweight = meshbuild.box(
         "counterweight",
-        (0.92, weight_length, 0.60),
-        (0.0, (COUNTERWEIGHT_FRONT_Y + COUNTERWEIGHT_REAR_Y) / 2.0, HULL_ROOF_Z + 0.32),
+        (0.92, weight_length, COUNTERWEIGHT_HEIGHT),
+        (0.0, (COUNTERWEIGHT_FRONT_Y + COUNTERWEIGHT_REAR_Y) / 2.0, COUNTERWEIGHT_Z),
     )
     meshbuild.bevel(counterweight, width=0.03, segments=2)
     parts.append(assign(counterweight, palette.BRITISH_OLIVE_TURRET))
@@ -345,8 +333,13 @@ def _build_gun() -> list[bpy.types.Object]:
     """Mantlet, the 17-pounder barrel, and its muzzle brake."""
     parts: list[bpy.types.Object] = []
 
-    mantlet = meshbuild.cylinder(
-        "mantlet", 0.42, 0.46, center=(0.0, MANTLET_Y, GUN_Z), axis="Y", segments=16
+    # A wide, low rotor shield rather than a drum: 0.9 m across and about
+    # half that tall in the drawing. A round mantlet the full width tall
+    # stood up above the turret front.
+    mantlet = meshbuild.loft_ellipse(
+        "mantlet",
+        ((MANTLET_Y - 0.23, 0.45, 0.26, GUN_Z), (MANTLET_Y + 0.23, 0.45, 0.26, GUN_Z)),
+        segments=16,
     )
     meshbuild.shade_smooth(mantlet, angle=50.0)
     parts.append(assign(mantlet, palette.BRITISH_OLIVE_TURRET))
@@ -405,7 +398,7 @@ def _build_stowage() -> list[bpy.types.Object]:
         meshbuild.bevel(stow, width=0.03, segments=2)
         parts.append(assign(stow, palette.BRITISH_OLIVE_DUSTY))
 
-    exhaust = meshbuild.box("exhaust", (0.95, 0.20, 0.26), (0.0, 3.05, 1.00))
+    exhaust = meshbuild.box("exhaust", (0.95, 0.20, 0.26), (0.0, HULL_REAR_Y - 0.06, 1.00))
     parts.append(assign(exhaust, palette.EXHAUST_RUST))
 
     # The star lies on the engine deck, which now slopes, so it is projected
