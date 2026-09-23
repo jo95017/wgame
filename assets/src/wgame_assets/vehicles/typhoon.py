@@ -182,6 +182,27 @@ _TAIL_SECTION = (
 )
 _TAIL_SECTION_CHORD = 1.26
 
+# Upper surfaces are Dark Green and lower surfaces Medium Sea Grey, as in the
+# reference scheme for No. 247 Squadron, summer 1944. A material covers a
+# whole object, so each surface is built as two halves meeting on a split
+# line: the chord for a wing or tailplane, and for the fuselage a line a
+# little below its centre, where the scheme's demarcation runs.
+UPPER, LOWER = "upper", "lower"
+FUSELAGE_SPLIT_DEGREES = -20.0
+
+
+def _split_section(section) -> dict[str, list[tuple[float, float]]]:
+    """A section's upper and lower halves, each closed along the chord.
+
+    Sections run from the leading edge over the top to the trailing edge at
+    (1.0, 0.0), then back underneath.
+    """
+    trailing = next(index for index, (fraction, _) in enumerate(section) if fraction == 1.0)
+    return {
+        UPPER: list(section[: trailing + 1]),
+        LOWER: [*section[trailing:], section[0]],
+    }
+
 
 def _unit_section(section, chord: float) -> list[tuple[float, float]]:
     """A section rescaled to a 1 m chord, centred on its mid-chord.
@@ -236,11 +257,11 @@ def _surface_stations(
     return [_planform_station(x, leading, trailing, round_from, half_span, z) for x in xs]
 
 
-def _wing_segment(name: str, inner_x: float, outer_x: float) -> bpy.types.Object:
-    """One spanwise slice of the port (+X) wing, at the chord the whole wing has there."""
+def _wing_segment(name: str, inner_x: float, outer_x: float, half: str) -> bpy.types.Object:
+    """The upper or lower half of one spanwise slice of the port (+X) wing."""
     return meshbuild.loft_profile(
         name,
-        _unit_section(_SECTION, _SECTION_CHORD),
+        _unit_section(_split_section(_SECTION)[half], _SECTION_CHORD),
         _surface_stations(
             inner_x, outer_x, WING_LEADING_EDGE, WING_TRAILING_EDGE,
             WING_ROUND_FROM_X, WING_HALF_SPAN, WING_Z,
@@ -263,9 +284,14 @@ def _fuselage() -> list[bpy.types.Object]:
     """
     parts: list[bpy.types.Object] = []
 
-    body = meshbuild.loft_ellipse("fuselage", FUSELAGE_STATIONS, segments=20)
-    meshbuild.shade_smooth(body, angle=50.0)
-    parts.append(assign(body, palette.RAF_DARK_GREEN))
+    split = FUSELAGE_SPLIT_DEGREES
+    for half, arc, segments, swatch in (
+        (UPPER, (split, 180.0 - split), 14, palette.RAF_DARK_GREEN),
+        (LOWER, (180.0 - split, 360.0 + split), 8, palette.RAF_MEDIUM_SEA_GREY),
+    ):
+        body = meshbuild.loft_ellipse(f"fuselage_{half}", FUSELAGE_STATIONS, segments=segments, arc=arc)
+        meshbuild.shade_smooth(body, angle=50.0)
+        parts.append(assign(body, swatch))
 
     # Pointing forward into the airflow. It was once built the other way
     # round, with its base facing forward and the point buried in the cowling.
@@ -284,9 +310,10 @@ def _radiator() -> list[bpy.types.Object]:
     """The chin radiator: a deep rounded duct under the nose, faired into the belly."""
     parts: list[bpy.types.Object] = []
 
+    # Underside grey: all of the duct that shows hangs below the fuselage.
     duct = meshbuild.loft_ellipse("radiator", RADIATOR_STATIONS, segments=18)
     meshbuild.shade_smooth(duct, angle=50.0)
-    parts.append(assign(duct, palette.RAF_DARK_GREEN))
+    parts.append(assign(duct, palette.RAF_MEDIUM_SEA_GREY))
 
     intake = meshbuild.loft_ellipse("radiator_intake", INTAKE_STATIONS, segments=16)
     meshbuild.shade_smooth(intake, angle=50.0)
@@ -300,22 +327,24 @@ def _wings() -> list[bpy.types.Object]:
     parts: list[bpy.types.Object] = []
 
     stripe_outer_x = STRIPE_INNER_X + STRIPE_BAND_WIDTH * len(STRIPE_BANDS)
-    segments: list[tuple[str, float, float, object]] = [
-        ("wing_inner", 0.0, STRIPE_INNER_X, palette.RAF_DARK_GREEN),
+    camouflage = {UPPER: palette.RAF_DARK_GREEN, LOWER: palette.RAF_MEDIUM_SEA_GREY}
+    segments: list[tuple[str, float, float, dict]] = [
+        ("wing_inner", 0.0, STRIPE_INNER_X, camouflage),
     ]
     for index, band in enumerate(STRIPE_BANDS):
         inner = STRIPE_INNER_X + STRIPE_BAND_WIDTH * index
         swatch = palette.MARKING_WHITE if band == "white" else palette.MARKING_BLACK
-        segments.append((f"wing_stripe_{index}", inner, inner + STRIPE_BAND_WIDTH, swatch))
-    segments.append(("wing_outer", stripe_outer_x, WING_HALF_SPAN, palette.RAF_DARK_GREEN))
+        segments.append((f"wing_stripe_{index}", inner, inner + STRIPE_BAND_WIDTH, {UPPER: swatch, LOWER: swatch}))
+    segments.append(("wing_outer", stripe_outer_x, WING_HALF_SPAN, camouflage))
 
-    for name, inner_x, outer_x, swatch in segments:
-        port = _wing_segment(f"{name}_l", inner_x, outer_x)
-        meshbuild.shade_smooth(port, angle=42.0)
-        parts.append(assign(port, swatch))
+    for name, inner_x, outer_x, swatches in segments:
+        for half in (UPPER, LOWER):
+            port = _wing_segment(f"{name}_{half}_l", inner_x, outer_x, half)
+            meshbuild.shade_smooth(port, angle=42.0)
+            parts.append(assign(port, swatches[half]))
 
-        starboard = meshbuild.mirror_x(port, f"{name}_r")
-        parts.append(assign(starboard, swatch))
+            starboard = meshbuild.mirror_x(port, f"{name}_{half}_r")
+            parts.append(assign(starboard, swatches[half]))
 
     return parts
 
@@ -351,19 +380,20 @@ def _tail() -> list[bpy.types.Object]:
     meshbuild.shade_smooth(fin, angle=42.0)
     parts.append(assign(fin, palette.RAF_DARK_GREEN))
 
-    port = meshbuild.loft_profile(
-        "tailplane_l",
-        _unit_section(_TAIL_SECTION, _TAIL_SECTION_CHORD),
-        _surface_stations(
-            0.0, TAILPLANE_HALF_SPAN, TAILPLANE_LEADING_EDGE, TAILPLANE_TRAILING_EDGE,
-            TAILPLANE_ROUND_FROM_X, TAILPLANE_HALF_SPAN, TAILPLANE_Z,
-        ),
-    )
-    meshbuild.shade_smooth(port, angle=42.0)
-    parts.append(assign(port, palette.RAF_DARK_GREEN))
+    for half, swatch in ((UPPER, palette.RAF_DARK_GREEN), (LOWER, palette.RAF_MEDIUM_SEA_GREY)):
+        port = meshbuild.loft_profile(
+            f"tailplane_{half}_l",
+            _unit_section(_split_section(_TAIL_SECTION)[half], _TAIL_SECTION_CHORD),
+            _surface_stations(
+                0.0, TAILPLANE_HALF_SPAN, TAILPLANE_LEADING_EDGE, TAILPLANE_TRAILING_EDGE,
+                TAILPLANE_ROUND_FROM_X, TAILPLANE_HALF_SPAN, TAILPLANE_Z,
+            ),
+        )
+        meshbuild.shade_smooth(port, angle=42.0)
+        parts.append(assign(port, swatch))
 
-    starboard = meshbuild.mirror_x(port, "tailplane_r")
-    parts.append(assign(starboard, palette.RAF_DARK_GREEN))
+        starboard = meshbuild.mirror_x(port, f"tailplane_{half}_r")
+        parts.append(assign(starboard, swatch))
 
     return parts
 

@@ -4,6 +4,13 @@
 
 ### Changed
 
+- **Typhoon undersides are Medium Sea Grey**, as in the reference scheme for
+  No. 247 Squadron, summer 1944, with Dark Green above. Wings, tailplanes
+  and fuselage are each built as upper and lower halves meeting on a split
+  line, since a material covers a whole object; the radiator is grey. The
+  unused `raf_sky_underside` swatch, the 1941-43 colour, is replaced by
+  `raf_medium_sea_grey`. `meshbuild.loft_ellipse` takes an `arc` to loft
+  part of an oval. Triangle budget raised from 3600 to 4000.
 - **Jeep rear arches and wheel houses.** The arch was a tall half-circle cut
   to within 6 cm of the top of the body, and the box meant to cover the tyre
   sat low and inboard, so the side read as having a hole in it. The arch is

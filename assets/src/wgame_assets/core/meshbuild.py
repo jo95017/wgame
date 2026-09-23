@@ -389,7 +389,13 @@ def cylinder(
 Station = tuple[float, float, float, float]
 
 
-def loft_ellipse(name: str, stations: Sequence[Station], *, segments: int = 20) -> bpy.types.Object:
+def loft_ellipse(
+    name: str,
+    stations: Sequence[Station],
+    *,
+    segments: int = 20,
+    arc: tuple[float, float] | None = None,
+) -> bpy.types.Object:
     """A solid lofted through elliptical cross-sections placed along ``Y``.
 
     For bodies whose section changes shape as well as size along their
@@ -399,6 +405,11 @@ def loft_ellipse(name: str, stations: Sequence[Station], *, segments: int = 20) 
     step in the silhouette.
 
     Stations must run in increasing ``y``. Both ends are capped flat.
+
+    With ``arc=(start, end)`` in degrees, measured from ``+X`` toward ``+Z``,
+    only that part of each ellipse is lofted and it is closed by a straight
+    edge: two lofts over complementary arcs make a body painted differently
+    above and below, since a material covers a whole object.
 
     Raises:
         ValueError: with fewer than two stations, fewer than three segments,
@@ -415,10 +426,17 @@ def loft_ellipse(name: str, stations: Sequence[Station], *, segments: int = 20) 
         if half_width <= 0.0 or half_height <= 0.0:
             raise ValueError(f"{name}: station at y={y} has a non-positive half-width or half-height")
 
+    if arc is None:
+        angles = [2.0 * math.pi * step / segments for step in range(segments)]
+    else:
+        start, end = (math.radians(value) for value in arc)
+        if not 0.0 < end - start < 2.0 * math.pi:
+            raise ValueError(f"{name}: an arc must span between 0 and 360 degrees, got {arc}")
+        angles = [start + (end - start) * step / (segments - 1) for step in range(segments)]
+
     verts: list[Vec3] = []
     for y, half_width, half_height, z_centre in stations:
-        for step in range(segments):
-            angle = 2.0 * math.pi * step / segments
+        for angle in angles:
             verts.append((math.cos(angle) * half_width, y, z_centre + math.sin(angle) * half_height))
 
     last = (len(stations) - 1) * segments

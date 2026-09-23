@@ -153,7 +153,10 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         # against the three-view: the belly and wing root sit lower than the
         # first model had them.
         height=2.72,
-        triangle_budget=3600,
+        # Raised from 3600 when the wings, tailplanes and fuselage were split
+        # into upper and lower halves for the two-colour scheme, which took
+        # it to 3568. Still under the tanks' 4200.
+        triangle_budget=4000,
         module="typhoon",
         tolerance=0.06,
         airborne=True,

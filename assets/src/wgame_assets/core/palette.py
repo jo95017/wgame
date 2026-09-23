@@ -173,7 +173,12 @@ GERMAN_CAMO_BROWN = Swatch("german_camo_brown", "#9a7449", roughness=0.86)
 
 RAF_DARK_GREEN = Swatch("raf_dark_green", "#3a4a33", roughness=0.62)
 RAF_OCEAN_GREY = Swatch("raf_ocean_grey", "#6b7278", roughness=0.62)
-RAF_SKY_UNDERSIDE = Swatch("raf_sky_underside", "#b5bda0", roughness=0.62)
+# Medium Sea Grey, the underside colour of 1944. It replaces Sky, which was
+# the 1941-43 underside colour and never used on any asset here. Set a little
+# darker than the flat light grey of the reference scheme drawing, which
+# paint plates tend to show too light; provisional with the rest of the
+# palette.
+RAF_MEDIUM_SEA_GREY = Swatch("raf_medium_sea_grey", "#b4b7ba", roughness=0.62)
 
 
 # --- Shared materials --------------------------------------------------------
@@ -197,7 +202,7 @@ GERMAN_SWATCHES = (GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY)
 ALL_SWATCHES: tuple[Swatch, ...] = (
     BRITISH_OLIVE, BRITISH_OLIVE_TURRET, BRITISH_OLIVE_DUSTY, BRITISH_OLIVE_DARK, BRITISH_TILT_GREEN,
     GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY, GERMAN_CAMO_GREEN, GERMAN_CAMO_BROWN,
-    RAF_DARK_GREEN, RAF_OCEAN_GREY, RAF_SKY_UNDERSIDE,
+    RAF_DARK_GREEN, RAF_OCEAN_GREY, RAF_MEDIUM_SEA_GREY,
     TRACK_STEEL, RUBBER, GUN_STEEL, EXHAUST_RUST, GLASS, PROP_BLADE,
     MARKING_WHITE, MARKING_BLACK, MARKING_RED, MARKING_BLUE,
 )
