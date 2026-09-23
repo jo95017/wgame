@@ -4,6 +4,20 @@
 
 ### Changed
 
+- **Jeep bonnet narrowed** from 1.30 m to 1.06 m, with the flat front wings
+  running outboard of it and a scuttle widening to the body behind. The
+  plan view's wings had been read as part of the bonnet. Wheel housings added
+  inside the tub, where the rear tyres had been coming up through the floor;
+  the bonnet star turned to match the drawing, point toward the windscreen.
+- **Correction:** the Jeep commit said the reference plan view shows the
+  windscreen folded. It does not: both views show it raised, and what was
+  taken for a folded screen is the raised one seen edge-on from above. The
+  folded screen is the fix proposed in review, not something the drawing
+  shows.
+- `tools/overlay_reference.py --shaded` renders the model lit in its own
+  colours, so edges inside the silhouette can be checked as well as the
+  outline. A flat silhouette passed the Panzer IV's skirts at the wrong
+  height because the wheels behind them filled the same outline.
 - **Panzer IV skirts hang to the top of the road wheels**, at 0.51 m, and
   are chamfered at all four corners. They had stopped at 0.75 m, a
   misreading of the drawing that left their whole lower band missing.

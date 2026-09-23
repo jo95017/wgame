@@ -99,9 +99,20 @@ scene.render.resolution_y = round(span_y * {px_per_m})
 camera.data.sensor_fit = 'HORIZONTAL' if span_x >= span_y else 'VERTICAL'
 
 scene.render.engine = 'BLENDER_WORKBENCH'
-scene.display.shading.light = 'FLAT'
-scene.display.shading.color_type = 'SINGLE'
-scene.display.shading.single_color = (0.05, 0.55, 0.1)
+if {shaded!r}:
+    # The glTF importer sets each material's node Base Color but not the
+    # viewport colour the Workbench engine draws, which stays grey.
+    for material in bpy.data.materials:
+        if material.node_tree:
+            for node in material.node_tree.nodes:
+                if node.type == 'BSDF_PRINCIPLED':
+                    material.diffuse_color = node.inputs['Base Color'].default_value
+    scene.display.shading.light = 'STUDIO'
+    scene.display.shading.color_type = 'MATERIAL'
+else:
+    scene.display.shading.light = 'FLAT'
+    scene.display.shading.color_type = 'SINGLE'
+    scene.display.shading.single_color = (0.05, 0.55, 0.1)
 scene.render.film_transparent = True
 scene.render.filepath = {out!r}
 bpy.ops.render.render(write_still=True)
@@ -117,8 +128,13 @@ def _pixel_pair(text: str) -> tuple[int, int]:
     return x, y
 
 
-def render_silhouette(key: str, view: str, px_per_m: float, out: Path) -> Image.Image:
+def render_silhouette(
+    key: str, view: str, px_per_m: float, out: Path, *, shaded: bool = False
+) -> Image.Image:
     """Render one vehicle's silhouette at ``px_per_m`` and return it as RGBA.
+
+    ``shaded`` renders with studio lighting in each material's colour rather
+    than as a flat silhouette, so edges inside the outline show too.
 
     Raises:
         SystemExit: if Blender is missing, the model is unbuilt, or the render
@@ -132,7 +148,9 @@ def render_silhouette(key: str, view: str, px_per_m: float, out: Path) -> Image.
     if not glb.exists():
         raise SystemExit(f"{glb} does not exist. Build it first.")
 
-    script = _RENDER_SCRIPT.format(glb=str(glb), view=view, px_per_m=px_per_m, out=str(out))
+    script = _RENDER_SCRIPT.format(
+        glb=str(glb), view=view, px_per_m=px_per_m, out=str(out), shaded=shaded
+    )
     result = subprocess.run(
         [blender, "-b", "--python-expr", script], capture_output=True, text=True, check=False
     )
@@ -181,6 +199,12 @@ def main() -> int:
         help="rotate the drawing counter-clockwise by this many degrees first, "
         "to level a view drawn tail-down; the anchor is read on the levelled image",
     )
+    parser.add_argument(
+        "--shaded", action="store_true",
+        help="render lit and in material colours instead of a flat silhouette. "
+        "A silhouette only tests the outline; an edge hidden inside it, such as "
+        "the bottom of a skirt in front of the wheels, needs this",
+    )
     parser.add_argument("--crop", type=str, default=None, help="left,top,right,bottom of the output")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -195,14 +219,17 @@ def main() -> int:
         drawing = drawing.rotate(args.level, resample=Image.BICUBIC, expand=True, fillcolor="white")
 
     with tempfile.TemporaryDirectory() as scratch:
-        silhouette = render_silhouette(args.vehicle, args.view, args.px_per_m, Path(scratch) / "model.png")
+        silhouette = render_silhouette(
+            args.vehicle, args.view, args.px_per_m, Path(scratch) / "model.png", shaded=args.shaded
+        )
 
     turn = NOSE_TURNS[args.nose]
     if turn:
         silhouette = silhouette.rotate(turn, expand=True)
     if args.mirror:
         silhouette = ImageOps.mirror(silhouette)
-    silhouette.putalpha(silhouette.getchannel("A").point(lambda alpha: 90 if alpha else 0))
+    opacity = 150 if args.shaded else 90
+    silhouette.putalpha(silhouette.getchannel("A").point(lambda alpha: opacity if alpha else 0))
 
     drawing.alpha_composite(silhouette, place(silhouette, args.view, args.nose, args.anchor))
     if args.crop:

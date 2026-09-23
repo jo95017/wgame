@@ -195,7 +195,10 @@ def star_outline(
     Args:
         radius: outer radius, point to centre.
         rotation: extra rotation in degrees. Zero puts one point toward the
-            vehicle's nose, which is how they were actually painted.
+            vehicle's nose. That is not a universal rule: the Jeep reference
+            has its bonnet star the other way, point toward the windscreen,
+            so that it stands upright seen from the front. Check each
+            vehicle's drawing.
     """
     inner = radius * _STAR_INNER_RATIO
     outline: list[tuple[float, float]] = []
@@ -246,6 +249,7 @@ def star_in_circle_on_slope(
     ring_outer_ratio: float = 1.45,
     ring_inner_ratio: float = 1.08,
     segments: int = 24,
+    rotation: float = 0.0,
 ) -> tuple["meshbuild.bpy.types.Object", "meshbuild.bpy.types.Object"]:
     """The 1943 Allied aerial recognition marking: a star inside a circle.
 
@@ -273,6 +277,7 @@ def star_in_circle_on_slope(
         radius: the star's outer radius. The ring is sized from it.
         ring_outer_ratio: outer edge of the ring, as a multiple of ``radius``.
         ring_inner_ratio: inner edge, which must clear the star's points.
+        rotation: the star's rotation in degrees; see :func:`star_outline`.
     """
     circle = ring_on_slope(
         f"{name}_circle",
@@ -285,7 +290,7 @@ def star_in_circle_on_slope(
     )
     star = shape_on_slope(
         f"{name}_star",
-        star_outline(radius),
+        star_outline(radius, rotation=rotation),
         center=center,
         slope_start=slope_start,
         slope_end=slope_end,

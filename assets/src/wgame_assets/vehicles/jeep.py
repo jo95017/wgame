@@ -25,11 +25,12 @@ single most distinctive thing about a Jeep from above, so the crew
 compartment is modelled as a genuine open tub with a dark floor rather than
 as a closed box.
 
-The windscreen is **folded flat on the bonnet**, the common field
-configuration and the one the reference plan view shows. It was modelled
-raised in the first round to buy height, but raised glass has to be either
-opaque, which is wrong, or translucent, which ADR-003 rules out. Folded, it
-is a flat frame on the bonnet and needs neither.
+The windscreen is **folded flat on the bonnet**, a common field
+configuration and the fix proposed in review. The reference drawing shows it
+raised, in both its side and plan views. It was modelled raised in the first
+round to buy height, but raised glass has to be either opaque, which is
+wrong, or translucent, which ADR-003 rules out. Folded, it is a flat frame
+on the bonnet and needs neither.
 
 Dimensions are measured from reference/jeep-willys-1942.gif, whose side and
 plan views are both 3.33 m long at 299 px/m. At that scale the tub is 1.58 m
@@ -57,9 +58,15 @@ SILL_Z = 0.50                 # the bottom edge of the body
 # --- front ------------------------------------------------------------------
 
 BODY_FRONT_Y = -1.37
-BONNET_WIDTH = 1.30
+# The bonnet is narrow, about 1.06 m, with the flat front wings running
+# outboard of it to the full width over the tyres. An earlier version made it
+# 1.30 m, reading the wings in the plan view as part of it. Behind it the
+# scuttle widens out to meet the body.
+BONNET_WIDTH = 1.06
 BONNET_Z = 1.07
-COWL_Y = -0.33                # where the bonnet ends and the tub begins
+SCUTTLE_Y = -0.57             # where the bonnet ends and the scuttle begins
+SCUTTLE_WIDTH = 1.26
+COWL_Y = -0.33                # where the scuttle ends and the tub begins
 
 FENDER_TOP_Z = 0.87
 FENDER_REAR_Y = -0.60
@@ -156,6 +163,14 @@ def _front() -> list[bpy.types.Object]:
     meshbuild.bevel(bonnet, width=0.03, segments=2)
     parts.append(assign(bonnet, palette.BRITISH_OLIVE))
 
+    scuttle = meshbuild.box(
+        "scuttle",
+        (SCUTTLE_WIDTH, COWL_Y - SCUTTLE_Y, BONNET_Z - SILL_Z),
+        (0.0, (SCUTTLE_Y + COWL_Y) / 2.0, (BONNET_Z + SILL_Z) / 2.0),
+    )
+    meshbuild.bevel(scuttle, width=0.02, segments=2)
+    parts.append(assign(scuttle, palette.BRITISH_OLIVE))
+
     # The slotted grille is far below the resolution limit, so the whole
     # radiator face is a dark plate. At distance that is what a grille looks
     # like anyway, and it usefully darkens the nose.
@@ -186,20 +201,22 @@ def _front() -> list[bpy.types.Object]:
 
     screen_length = SCREEN_REAR_Y - SCREEN_FRONT_Y
     screen_y = (SCREEN_FRONT_Y + SCREEN_REAR_Y) / 2.0
-    frame = meshbuild.box("windscreen_frame", (BONNET_WIDTH, screen_length, 0.05), (0.0, screen_y, BONNET_Z + 0.025))
+    frame = meshbuild.box("windscreen_frame", (SCUTTLE_WIDTH, screen_length, 0.05), (0.0, screen_y, BONNET_Z + 0.025))
     meshbuild.bevel(frame, width=0.015, segments=2)
     parts.append(assign(frame, palette.BRITISH_OLIVE))
 
     glass = meshbuild.box(
-        "windscreen_glass", (BONNET_WIDTH - 0.14, screen_length - 0.12, 0.02), (0.0, screen_y, BONNET_Z + 0.055)
+        "windscreen_glass", (SCUTTLE_WIDTH - 0.14, screen_length - 0.12, 0.02), (0.0, screen_y, BONNET_Z + 0.055)
     )
     parts.append(assign(glass, palette.GLASS))
 
-    # The aerial recognition star-in-circle, painted on the bonnet ahead of
-    # the folded screen, as the plan view shows it.
+    # The aerial recognition star-in-circle, painted on the bonnet where the
+    # plan view shows it, with a point toward the windscreen so that it
+    # stands upright seen from the front.
     circle, star = markings.star_in_circle_on_slope(
         "star", 0.21, center=(0.0, -0.98),
         slope_start=(BODY_FRONT_Y, BONNET_Z), slope_end=(COWL_Y, BONNET_Z),
+        rotation=180.0,
     )
     parts.append(assign(circle, palette.MARKING_WHITE))
     parts.append(assign(star, palette.MARKING_WHITE))
@@ -237,6 +254,16 @@ def _tub() -> list[bpy.types.Object]:
         back = meshbuild.box(f"seat_back_{side}", (0.38, 0.08, 0.42), (seat_x, 0.52, 1.00))
         for part in (cushion, back):
             parts.append(assign(part, palette.BRITISH_OLIVE_DUSTY))
+
+    # Housings over the rear wheels, inside the tub. The tyres stand higher
+    # than the floor, and without these they came up through it.
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        housing = meshbuild.box(
+            f"wheel_housing_{side}",
+            (0.30, 2.0 * REAR_ARCH_RADIUS, 0.24),
+            (sign * (TUB_WIDTH / 2.0 - WALL_THICKNESS - 0.15), REAR_ARCH_CENTER[0], FLOOR_Z + 0.12),
+        )
+        parts.append(assign(housing, palette.BRITISH_OLIVE))
 
     rear_wall = meshbuild.box(
         "rear_wall",

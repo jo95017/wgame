@@ -116,7 +116,10 @@ published dimension first, then anchor on a feature you trust:
 ```
 
 `side` looks at the vehicle's left side, nose to the left; `top` looks down;
-`front` looks at the front. `--nose` turns the model to match the drawing,
+`front` looks at the front. A flat silhouette only tests the outline: an edge hidden
+inside it, such as the bottom of a skirt in front of the wheels, can be
+wrong and still pass. `--shaded` renders the model lit in its own colours
+so those edges can be checked too. `--nose` turns the model to match the drawing,
 and `--level` rotates a drawing of an aircraft sitting tail-down until it is
 level. Reference drawings live in `reference/`, which is not committed:
 several are copyrighted.
