@@ -4,6 +4,13 @@
 
 ### Changed
 
+- **Jeep rear arches and wheel houses.** The arch was a tall half-circle cut
+  to within 6 cm of the top of the body, and the box meant to cover the tyre
+  sat low and inboard, so the side read as having a hole in it. The arch is
+  now the drawing's wide, flat arc, rising to 0.92 m and running out through
+  the tail, with a wheel house behind it: an arched roof, which is also the
+  wheel hump inside the tub, and a wall inboard of the tyre. Body top raised
+  to the drawing's 1.04 m.
 - **Bedford front wheel arch lowered.** Its edge is now about 0.17 m above
   the tyre, with a 0.15 m mudguard lip above that, as drawn. It stood at
   1.40 m, leaving about half a wheel of empty space: the drawing's lip line

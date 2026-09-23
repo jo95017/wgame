@@ -91,13 +91,21 @@ SCREEN_RAIL = 0.06
 
 TUB_WIDTH = 1.58
 TUB_REAR_Y = 1.44
-TUB_TOP_Z = 1.00
+TUB_TOP_Z = 1.04
 FLOOR_Z = 0.60
 WALL_THICKNESS = 0.06
 
-# The rear wheel arch cut into the tub side.
-REAR_ARCH_CENTER = (WHEEL_Y[1], 0.56)
-REAR_ARCH_RADIUS = 0.38
+# The rear wheel arch: a wide, flat arc whose edge rises to 0.92 m over the
+# wheel centre, about 0.2 m above the tyre, and runs out through the tail at
+# about 0.7 m, as the side view draws it. An earlier version cut a tall
+# half-circle to within 6 cm of the top of the body, which read as a hole.
+REAR_ARCH_CENTER = (WHEEL_Y[1], 0.17)
+REAR_ARCH_RADIUS = 0.75
+
+# The wheel house under it: an arched roof over the tyre, which is also the
+# wheel hump inside the tub, and a wall inboard of the tyre closing it.
+WHEEL_HOUSE_ROOF = 0.04
+WHEEL_HOUSE_INNER_X = WHEEL_X - WHEEL_WIDTH / 2.0 - 0.04
 
 # The steering wheel is on the left (+X): the Willys MB is left-hand drive.
 # From the side view its rim runs from (y -0.17, z 1.35) to (0.15, 1.05):
@@ -130,29 +138,49 @@ def _bonnet_profile() -> list[tuple[float, float]]:
     ]
 
 
+def _rear_arch(radius: float) -> list[tuple[float, float]]:
+    """The rear arch at ``radius``, from the tail round to the front sill.
+
+    The arch is wide enough to run out through the back of the body, so it
+    starts where it crosses the tail rather than at sill level there.
+    """
+    cy, cz = REAR_ARCH_CENTER
+    rear = math.degrees(math.acos(min((TUB_REAR_Y - cy) / radius, 1.0)))
+    front = 180.0 - math.degrees(math.asin((SILL_Z - cz) / radius))
+    return meshbuild.arc_points(REAR_ARCH_CENTER, radius, rear, front, segments=8)
+
+
 def _tub_side_profile() -> list[tuple[float, float]]:
     """A tub side: the scooped door opening, then over the rear wheel arch.
 
     The dip behind the cowl is the Jeep's doorless side opening, the one
     shape on the body anyone would recognise in silhouette.
     """
-    arch = meshbuild.arc_points(REAR_ARCH_CENTER, REAR_ARCH_RADIUS, 0.0, 180.0, segments=10)
     return [
         (COWL_Y, SILL_Z),
         (COWL_Y, TUB_TOP_Z),
-        (-0.24, 0.96),
-        (-0.18, 0.85),
+        (-0.24, 0.98),
+        (-0.18, 0.86),
         (-0.10, 0.76),
         (0.18, 0.76),
         (0.28, 0.86),
-        (0.40, 0.95),
+        (0.40, 0.97),
         (0.55, TUB_TOP_Z),
         (TUB_REAR_Y, TUB_TOP_Z),
-        (TUB_REAR_Y, SILL_Z),
-        (REAR_ARCH_CENTER[0] + REAR_ARCH_RADIUS, SILL_Z),
-        *arch,
-        (REAR_ARCH_CENTER[0] - REAR_ARCH_RADIUS, SILL_Z),
+        *_rear_arch(REAR_ARCH_RADIUS),
     ]
+
+
+def _wheel_house_roof_profile() -> list[tuple[float, float]]:
+    """A band just outside the arch: the curved roof over the rear tyre."""
+    outer = _rear_arch(REAR_ARCH_RADIUS + WHEEL_HOUSE_ROOF)
+    inner = _rear_arch(REAR_ARCH_RADIUS)
+    return [*outer, *reversed(inner)]
+
+
+def _wheel_house_wall_profile() -> list[tuple[float, float]]:
+    """The arch opening, closed along the sill and the tail."""
+    return [(TUB_REAR_Y, SILL_Z), *_rear_arch(REAR_ARCH_RADIUS)]
 
 
 def _running_gear() -> list[bpy.types.Object]:
@@ -282,15 +310,25 @@ def _tub() -> list[bpy.types.Object]:
         for part in (cushion, back):
             parts.append(assign(part, palette.BRITISH_OLIVE_DUSTY))
 
-    # Housings over the rear wheels, inside the tub. The tyres stand higher
-    # than the floor, and without these they came up through it.
+    # Rear wheel houses. The tyres stand higher than the tub floor, and the
+    # arch is cut right through the side, so each needs a roof and an inner
+    # wall or the tyre comes up through the floor and the arch shows through
+    # into the tub.
+    wall_inner_face = TUB_WIDTH / 2.0 - WALL_THICKNESS
+    roof_width = wall_inner_face - WHEEL_HOUSE_INNER_X
     for side, sign in (("l", 1.0), ("r", -1.0)):
-        housing = meshbuild.box(
-            f"wheel_housing_{side}",
-            (0.30, 2.0 * REAR_ARCH_RADIUS, 0.24),
-            (sign * (TUB_WIDTH / 2.0 - WALL_THICKNESS - 0.15), REAR_ARCH_CENTER[0], FLOOR_Z + 0.12),
+        roof = meshbuild.extrude_profile(
+            f"wheel_house_roof_{side}", _wheel_house_roof_profile(), roof_width,
+            x_center=sign * (WHEEL_HOUSE_INNER_X + roof_width / 2.0),
         )
-        parts.append(assign(housing, palette.BRITISH_OLIVE))
+        meshbuild.shade_smooth(roof, angle=30.0)
+        parts.append(assign(roof, palette.BRITISH_OLIVE))
+
+        wall = meshbuild.extrude_profile(
+            f"wheel_house_wall_{side}", _wheel_house_wall_profile(), 0.03,
+            x_center=sign * (WHEEL_HOUSE_INNER_X - 0.015),
+        )
+        parts.append(assign(wall, palette.BRITISH_OLIVE))
 
     rear_wall = meshbuild.box(
         "rear_wall",
