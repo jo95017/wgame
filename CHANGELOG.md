@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-09-23, afternoon
+
+Measured against reference drawings. Four vehicles are now built from
+drawings rather than from memory, and each is checked by laying its
+silhouette over the drawing.
+
+### Added
+
+- **`tools/overlay_reference.py`**, which renders a model's silhouette with an
+  orthographic camera at a reference drawing's scale and composites it over
+  the drawing. Careful measuring by eye missed whole components in the wrong
+  place; the overlay shows them at once.
+- **`meshbuild.loft_ellipse`, `interpolate_station` and `loft_profile`**:
+  lofts through oval sections along `Y`, and through a side-view profile
+  along `X` with a free scale and offset per station. The first gives bodies
+  that change shape along their length; the second, wings whose tips round
+  off about their mid-chord.
+- `reference/` is ignored by git. Several of the drawings are copyrighted.
+
 ## 2026-09-23
 
 Accuracy pass, after review feedback. The governing rule for the asset set is

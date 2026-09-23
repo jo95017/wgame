@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Sequence
+from itertools import pairwise
 
 import bpy
 import bmesh
@@ -160,6 +161,61 @@ def extrude_profile(
     for index in range(count):
         nxt = (index + 1) % count
         faces.append([index, nxt, nxt + count, index + count])
+
+    return mesh_from_pydata(name, verts, faces)
+
+
+# A spanwise station for loft_profile: (x, scale, y_offset, z_offset).
+ProfileStation = tuple[float, float, float, float]
+
+
+def loft_profile(name: str, profile: Profile, stations: Sequence[ProfileStation]) -> bpy.types.Object:
+    """Loft one side-view profile along ``X`` through any number of stations.
+
+    Each station scales the profile about its origin and then moves it, so
+    unlike :func:`extrude_profile` the section can shrink about any point and
+    drift fore and aft along the span. A wing whose tip rounds off about its
+    mid-chord, while the inboard taper pivots near the leading edge, needs
+    exactly that.
+
+    Stations must run in increasing ``x``. Both ends are capped flat.
+
+    Raises:
+        ValueError: with fewer than three profile points, a zero-area profile,
+            fewer than two stations, stations out of order, or a non-positive
+            scale.
+    """
+    if len(profile) < 3:
+        raise ValueError(f"{name}: a profile needs at least 3 points, got {len(profile)}")
+    area = _signed_area(profile)
+    if abs(area) < 1e-9:
+        raise ValueError(f"{name}: profile has zero area and cannot be lofted")
+    if len(stations) < 2:
+        raise ValueError(f"{name}: a loft needs at least 2 stations, got {len(stations)}")
+    for (x0, *_), (x1, *_) in pairwise(stations):
+        if x1 <= x0:
+            raise ValueError(f"{name}: stations must run in increasing x, got {x0} then {x1}")
+    for x, scale, _, _ in stations:
+        if scale <= 0.0:
+            raise ValueError(f"{name}: station at x={x} has a non-positive scale")
+
+    points = list(profile) if area > 0 else list(reversed(profile))
+    count = len(points)
+
+    verts: list[Vec3] = []
+    for x, scale, dy, dz in stations:
+        verts += [(x, y * scale + dy, z * scale + dz) for y, z in points]
+
+    last = (len(stations) - 1) * count
+    faces: list[list[int]] = [
+        list(range(count - 1, -1, -1)),
+        list(range(last, last + count)),
+    ]
+    for ring in range(len(stations) - 1):
+        base = ring * count
+        for index in range(count):
+            nxt = (index + 1) % count
+            faces.append([base + index, base + nxt, base + nxt + count, base + index + count])
 
     return mesh_from_pydata(name, verts, faces)
 
@@ -323,6 +379,73 @@ def cylinder(
     obj = mesh_from_pydata(name, verts, faces)
     translate(obj, center)
     return obj
+
+
+# An elliptical station along Y: (y, half_width, half_height, z_centre).
+Station = tuple[float, float, float, float]
+
+
+def loft_ellipse(name: str, stations: Sequence[Station], *, segments: int = 20) -> bpy.types.Object:
+    """A solid lofted through elliptical cross-sections placed along ``Y``.
+
+    For bodies whose section changes shape as well as size along their
+    length: an aircraft fuselage that is deeper than it is wide, or a
+    radiator fairing that shrinks upward into the belly behind it. A chain of
+    :func:`cylinder` calls can only taper a circle, and each join shows as a
+    step in the silhouette.
+
+    Stations must run in increasing ``y``. Both ends are capped flat.
+
+    Raises:
+        ValueError: with fewer than two stations, fewer than three segments,
+            stations out of order, or a non-positive half-width or half-height.
+    """
+    if len(stations) < 2:
+        raise ValueError(f"{name}: a loft needs at least 2 stations, got {len(stations)}")
+    if segments < 3:
+        raise ValueError(f"{name}: a loft needs at least 3 segments, got {segments}")
+    for (y0, *_), (y1, *_) in pairwise(stations):
+        if y1 <= y0:
+            raise ValueError(f"{name}: stations must run in increasing y, got {y0} then {y1}")
+    for y, half_width, half_height, _ in stations:
+        if half_width <= 0.0 or half_height <= 0.0:
+            raise ValueError(f"{name}: station at y={y} has a non-positive half-width or half-height")
+
+    verts: list[Vec3] = []
+    for y, half_width, half_height, z_centre in stations:
+        for step in range(segments):
+            angle = 2.0 * math.pi * step / segments
+            verts.append((math.cos(angle) * half_width, y, z_centre + math.sin(angle) * half_height))
+
+    last = (len(stations) - 1) * segments
+    faces: list[list[int]] = [
+        list(range(segments - 1, -1, -1)),
+        list(range(last, last + segments)),
+    ]
+    for ring in range(len(stations) - 1):
+        base = ring * segments
+        for step in range(segments):
+            nxt = (step + 1) % segments
+            faces.append([base + step, base + nxt, base + nxt + segments, base + step + segments])
+
+    return mesh_from_pydata(name, verts, faces)
+
+
+def interpolate_station(stations: Sequence[Station], y: float) -> Station:
+    """The section a loft through ``stations`` has at ``y``, linearly interpolated.
+
+    Lets a separate object, such as a painted band, sit exactly on a lofted
+    body without duplicating its dimensions.
+
+    Raises:
+        ValueError: if ``y`` lies outside the stations.
+    """
+    for (y0, *start), (y1, *end) in pairwise(stations):
+        if y0 <= y <= y1:
+            t = (y - y0) / (y1 - y0)
+            half_width, half_height, z_centre = (a + (b - a) * t for a, b in zip(start, end))
+            return (y, half_width, half_height, z_centre)
+    raise ValueError(f"y={y} lies outside the loft, which spans {stations[0][0]} to {stations[-1][0]}")
 
 
 # --- transforms and combination ----------------------------------------------

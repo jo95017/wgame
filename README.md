@@ -38,6 +38,7 @@ assets/
 tools/
   legibility_sheet.py  magnifies the distance renders so they can be judged
   view_model.py        opens a built .glb in Blender's GUI to inspect it
+  overlay_reference.py lays a model's silhouette over a reference drawing
 tests/                 validation, run without Blender
 docs/adr, docs/fdr     decisions and feature records
 ```
@@ -101,6 +102,24 @@ for that open the built file itself:
 ```sh
 .venv/bin/python tools/view_model.py firefly
 ```
+
+### Checking a model against a reference drawing
+
+`tools/overlay_reference.py` renders a model's silhouette with an
+orthographic camera at a drawing's own scale and lays it over the drawing, so
+anything in the wrong place shows at once. Measure the drawing's scale from a
+published dimension first, then anchor on a feature you trust:
+
+```sh
+.venv/bin/python tools/overlay_reference.py bedford side reference/bedford.png \
+    --px-per-m 81 --anchor 66,397 --out /tmp/bedford_side.png
+```
+
+`side` looks at the vehicle's left side, nose to the left; `top` looks down;
+`front` looks at the front. `--nose` turns the model to match the drawing,
+and `--level` rotates a drawing of an aircraft sitting tail-down until it is
+level. Reference drawings live in `reference/`, which is not committed:
+several are copyrighted.
 
 ### Tests
 

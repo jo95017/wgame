@@ -22,3 +22,7 @@ assets/previews/
 
 # The .glb models and sprite atlases ARE committed: they are the deliverable,
 # and the test suite runs against them without needing Blender.
+
+# Reference drawings, measured against by hand. Licences vary and several
+# are not free, so they stay local.
+reference/
