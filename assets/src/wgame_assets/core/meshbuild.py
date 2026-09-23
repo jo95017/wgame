@@ -435,6 +435,121 @@ def loft_ellipse(name: str, stations: Sequence[Station], *, segments: int = 20) 
     return mesh_from_pydata(name, verts, faces)
 
 
+def _unit(vector: Vec3) -> Vec3:
+    """``vector`` scaled to length one.
+
+    Raises:
+        ValueError: for a zero-length vector, which has no direction.
+    """
+    length = math.sqrt(sum(component * component for component in vector))
+    if length < 1e-9:
+        raise ValueError("a direction must have non-zero length")
+    return (vector[0] / length, vector[1] / length, vector[2] / length)
+
+
+def _cross(a: Vec3, b: Vec3) -> Vec3:
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _plane_axes(normal: Vec3) -> tuple[Vec3, Vec3]:
+    """Two unit vectors spanning the plane perpendicular to ``normal``.
+
+    The first lies along ``X`` wherever the normal allows, so a ring tilted
+    fore and aft keeps its rim level from side to side.
+    """
+    first = _cross(normal, (0.0, 0.0, 1.0))
+    if math.sqrt(sum(c * c for c in first)) < 1e-6:
+        first = (1.0, 0.0, 0.0)
+    first = _unit(first)
+    return first, _unit(_cross(normal, first))
+
+
+def ring(
+    name: str,
+    center: Vec3,
+    outer_radius: float,
+    inner_radius: float,
+    thickness: float,
+    normal: Vec3,
+    *,
+    segments: int = 16,
+) -> bpy.types.Object:
+    """A thick flat ring facing any direction: a steering wheel's rim.
+
+    Everything else here is aligned to an axis. A steering wheel is not, and
+    a solid disc lying flat reads as a table, not a wheel.
+
+    Raises:
+        ValueError: if the radii are not ``0 < inner < outer``, the thickness
+            is not positive, ``normal`` has no length, or ``segments < 3``.
+    """
+    if not 0.0 < inner_radius < outer_radius:
+        raise ValueError(f"{name}: need 0 < inner radius < outer radius, got {inner_radius}, {outer_radius}")
+    if thickness <= 0.0:
+        raise ValueError(f"{name}: thickness must be positive, got {thickness}")
+    if segments < 3:
+        raise ValueError(f"{name}: a ring needs at least 3 segments, got {segments}")
+
+    axis = _unit(normal)
+    across, up = _plane_axes(axis)
+    half = thickness / 2.0
+
+    verts: list[Vec3] = []
+    for step in range(segments):
+        angle = 2.0 * math.pi * step / segments
+        direction = tuple(math.cos(angle) * a + math.sin(angle) * b for a, b in zip(across, up))
+        for radius, lift in ((outer_radius, half), (inner_radius, half), (inner_radius, -half), (outer_radius, -half)):
+            verts.append(tuple(c + direction[i] * radius + axis[i] * lift for i, c in enumerate(center)))
+
+    faces: list[list[int]] = []
+    for step in range(segments):
+        here, there = step * 4, ((step + 1) % segments) * 4
+        for corner in range(4):
+            nxt = (corner + 1) % 4
+            faces.append([here + corner, there + corner, there + nxt, here + nxt])
+
+    return mesh_from_pydata(name, verts, faces)
+
+
+def rod(name: str, start: Vec3, end: Vec3, radius: float, *, segments: int = 8) -> bpy.types.Object:
+    """A capped cylinder between two points, at any angle.
+
+    For a steering column, spokes, struts: anything :func:`cylinder`, which
+    only runs along an axis, cannot place.
+
+    Raises:
+        ValueError: if the points coincide, the radius is not positive, or
+            ``segments < 3``.
+    """
+    if radius <= 0.0:
+        raise ValueError(f"{name}: radius must be positive, got {radius}")
+    if segments < 3:
+        raise ValueError(f"{name}: a rod needs at least 3 segments, got {segments}")
+    try:
+        axis = _unit((end[0] - start[0], end[1] - start[1], end[2] - start[2]))
+    except ValueError:
+        raise ValueError(f"{name}: a rod needs two distinct end points") from None
+    across, up = _plane_axes(axis)
+
+    verts: list[Vec3] = []
+    for point in (start, end):
+        for step in range(segments):
+            angle = 2.0 * math.pi * step / segments
+            verts.append(
+                tuple(
+                    point[i] + (math.cos(angle) * across[i] + math.sin(angle) * up[i]) * radius
+                    for i in range(3)
+                )
+            )
+
+    faces: list[list[int]] = [list(range(segments - 1, -1, -1)), list(range(segments, segments * 2))]
+    for step in range(segments):
+        nxt = (step + 1) % segments
+        faces.append([step, nxt, nxt + segments, step + segments])
+
+    return mesh_from_pydata(name, verts, faces)
+
+
 # A point on a plan-view wall path: (x, y, bottom_z, top_z).
 WallPoint = tuple[float, float, float, float]
 

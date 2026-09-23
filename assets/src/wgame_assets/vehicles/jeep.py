@@ -45,6 +45,8 @@ wheels cannot be seen from above.
 
 from __future__ import annotations
 
+import math
+
 import bpy
 
 from ..core import assembly, markings, meshbuild, palette
@@ -98,7 +100,14 @@ REAR_ARCH_CENTER = (WHEEL_Y[1], 0.56)
 REAR_ARCH_RADIUS = 0.38
 
 # The steering wheel is on the left (+X): the Willys MB is left-hand drive.
+# From the side view its rim runs from (y -0.17, z 1.35) to (0.15, 1.05):
+# 0.44 m across, leaning back about 44 degrees from horizontal, with the
+# column running down and forward into the scuttle along its axis.
 STEERING_X = 0.31
+STEERING_CENTER = (STEERING_X, -0.01, 1.20)
+STEERING_NORMAL = (0.0, 0.68, 0.73)   # the way the driver sees it
+STEERING_RADIUS = 0.22
+COLUMN_LENGTH = 0.47
 
 # The spare wheel hangs on the tail to starboard, the jerrycan to port.
 SPARE_CENTER = (-0.26, 1.55, 1.04)
@@ -221,6 +230,8 @@ def _front() -> list[bpy.types.Object]:
         ("rear", (SCREEN_WIDTH, SCREEN_RAIL, 0.04), (0.0, SCREEN_REAR_Y - SCREEN_RAIL / 2.0)),
         ("l", (SCREEN_RAIL, screen_length, 0.04), ((SCREEN_WIDTH - SCREEN_RAIL) / 2.0, screen_y)),
         ("r", (SCREEN_RAIL, screen_length, 0.04), (-(SCREEN_WIDTH - SCREEN_RAIL) / 2.0, screen_y)),
+        # The screen is two panes side by side, split by a centre bar.
+        ("centre", (SCREEN_RAIL * 0.7, screen_length, 0.04), (0.0, screen_y)),
     )
     for name, size, (x, y) in rails:
         rail = meshbuild.box(f"windscreen_rail_{name}", size, (x, y, rail_z))
@@ -289,12 +300,41 @@ def _tub() -> list[bpy.types.Object]:
     meshbuild.bevel(rear_wall, width=0.015, segments=2)
     parts.append(assign(rear_wall, palette.BRITISH_OLIVE))
 
-    # The one part painted in the dark olive, so the mirror test can find it.
-    steering_wheel = meshbuild.cylinder(
-        "steering_wheel", 0.19, 0.04, center=(STEERING_X, -0.02, 1.17), axis="Z", segments=14
+    parts.extend(_steering())
+
+    return parts
+
+
+def _steering() -> list[bpy.types.Object]:
+    """A black rimmed steering wheel with three spokes, on its column.
+
+    Tilted as drawn rather than lying flat, and a rim rather than a solid
+    disc: a flat disc floating above the floor read as a small table.
+    """
+    parts: list[bpy.types.Object] = []
+    axis = STEERING_NORMAL
+    rim = meshbuild.ring(
+        "steering_wheel", STEERING_CENTER, STEERING_RADIUS, STEERING_RADIUS - 0.03, 0.03, axis
     )
-    meshbuild.shade_smooth(steering_wheel)
-    parts.append(assign(steering_wheel, palette.BRITISH_OLIVE_DARK))
+    meshbuild.shade_smooth(rim, angle=50.0)
+    parts.append(assign(rim, palette.MARKING_BLACK))
+
+    # Spokes at twelve, four and eight o'clock, in the rim's own plane.
+    across = (1.0, 0.0, 0.0)
+    up = (0.0, axis[2], -axis[1])
+    for index, angle in enumerate((90.0, 210.0, 330.0)):
+        cos_a, sin_a = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        tip = tuple(
+            STEERING_CENTER[i] + (cos_a * across[i] + sin_a * up[i]) * (STEERING_RADIUS - 0.02)
+            for i in range(3)
+        )
+        spoke = meshbuild.rod(f"steering_spoke_{index}", STEERING_CENTER, tip, 0.012, segments=5)
+        parts.append(assign(spoke, palette.MARKING_BLACK))
+
+    # The one part painted in the dark olive, so the mirror test can find it.
+    column_end = tuple(STEERING_CENTER[i] - axis[i] * COLUMN_LENGTH for i in range(3))
+    column = meshbuild.rod("steering_column", STEERING_CENTER, column_end, 0.025, segments=8)
+    parts.append(assign(column, palette.BRITISH_OLIVE_DARK))
 
     return parts
 

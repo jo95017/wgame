@@ -92,7 +92,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         height=1.41,
         triangle_budget=2000,
         module="jeep",
-        # The steering wheel is the only part painted british_olive_dark,
+        # The steering column is the only part painted british_olive_dark,
         # and the Willys MB is left-hand drive.
         chirality_material="british_olive_dark",
         chirality_side="port",

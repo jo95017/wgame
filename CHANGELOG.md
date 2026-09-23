@@ -4,6 +4,13 @@
 
 ### Changed
 
+- **Jeep steering wheel** is a black rim with three spokes, tilted about 44
+  degrees as drawn, on a column running down into the scuttle. It was a
+  flat green disc floating above the floor. New `meshbuild.ring` and
+  `meshbuild.rod` build a ring facing any direction and a cylinder between
+  any two points, since every other primitive is axis-aligned. The column
+  is now the Jeep's mirror-check marker. The folded windscreen frame gains
+  its centre bar between the two panes.
 - **Jeep windscreen** kept folded, now at its true size of about 0.6 m
   and as an empty frame with no glass pane, so the bonnet star shows
   through it and no opaque or translucent glass is needed.
