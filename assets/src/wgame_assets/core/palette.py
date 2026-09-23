@@ -154,7 +154,12 @@ BRITISH_TILT_GREEN = Swatch("british_tilt_green", "#98a070", roughness=0.95)
 # silhouette into unreadable noise, so the camo exists to be plausible when
 # the camera comes in, and to do as little as possible when it is far away.
 
-GERMAN_DUNKELGELB = Swatch("german_dunkelgelb", "#b09355", roughness=0.86)
+# Raised from #b09355 on 2026-09-23. Measuring the Panzer IV against its
+# drawings set the hull between the tracks and wrapped the turret in skirts,
+# and the shadow that brought pulled the rendered tank below the terrain.
+# This value gives it about a 6% margin again. Provisional: colour is to be
+# revisited as a whole once the shapes settle.
+GERMAN_DUNKELGELB = Swatch("german_dunkelgelb", "#bfa05e", roughness=0.86)
 GERMAN_DUNKELGELB_DUSTY = Swatch("german_dunkelgelb_dusty", "#bda775", roughness=0.92)
 GERMAN_CAMO_GREEN = Swatch("german_camo_green", "#8a8a52", roughness=0.86)
 GERMAN_CAMO_BROWN = Swatch("german_camo_brown", "#9a7449", roughness=0.86)

@@ -435,6 +435,57 @@ def loft_ellipse(name: str, stations: Sequence[Station], *, segments: int = 20) 
     return mesh_from_pydata(name, verts, faces)
 
 
+# A point on a plan-view wall path: (x, y, bottom_z, top_z).
+WallPoint = tuple[float, float, float, float]
+
+
+def plan_wall(name: str, path: Sequence[WallPoint], thickness: float) -> bpy.types.Object:
+    """A thin wall following a path in plan view, one slab per segment.
+
+    For armour skirts and similar plates that run at angles in plan, which an
+    axis-aligned :func:`box` cannot follow. Each point carries its own bottom
+    and top height, so a skirt whose top edge is chamfered down at its ends
+    is one path rather than a stack of pieces.
+
+    Slabs meet at their centre lines, leaving a small notch on the outside of
+    each corner, which is invisible at any size this project draws.
+
+    Raises:
+        ValueError: with fewer than two points, a non-positive thickness, a
+            point whose top is not above its bottom, or two coincident points.
+    """
+    if len(path) < 2:
+        raise ValueError(f"{name}: a wall needs at least 2 points, got {len(path)}")
+    if thickness <= 0.0:
+        raise ValueError(f"{name}: thickness must be positive, got {thickness}")
+    for x, y, bottom, top in path:
+        if top <= bottom:
+            raise ValueError(f"{name}: at ({x}, {y}) the top {top} is not above the bottom {bottom}")
+
+    verts: list[Vec3] = []
+    faces: list[list[int]] = []
+    for start, end in pairwise(path):
+        run_x, run_y = end[0] - start[0], end[1] - start[1]
+        length = math.hypot(run_x, run_y)
+        if length < 1e-9:
+            raise ValueError(f"{name}: two consecutive points coincide at ({start[0]}, {start[1]})")
+        offset_x = -run_y / length * thickness / 2.0
+        offset_y = run_x / length * thickness / 2.0
+
+        base = len(verts)
+        for x, y, bottom, top in (start, end):
+            verts += [
+                (x + offset_x, y + offset_y, bottom),
+                (x - offset_x, y - offset_y, bottom),
+                (x - offset_x, y - offset_y, top),
+                (x + offset_x, y + offset_y, top),
+            ]
+        for quad in ((0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2)):
+            faces.append([base + index for index in quad])
+
+    return mesh_from_pydata(name, verts, faces)
+
+
 def interpolate_station(stations: Sequence[Station], y: float) -> Station:
     """The section a loft through ``stations`` has at ``y``, linearly interpolated.
 

@@ -4,6 +4,16 @@
 
 ### Changed
 
+- **Panzer IV Schuerzen shaped as drawn.** The hull skirts' top edge is
+  chamfered down at both ends and a front panel angles in toward the track
+  guard; the turret skirt wraps the whole turret, closing in to the turret
+  front and cutting off its rear corners. Built with a new
+  `meshbuild.plan_wall`, a thin wall along a plan-view path with its own
+  height at each point, since boxes can only sit square to the axes.
+- **Dunkelgelb lightened** from `#b09355` to `#bfa05e`, provisionally. The
+  accurate Panzer IV carries much more self-shadow than the first model,
+  and had fallen below the terrain in value, breaking ADR-004. It now
+  clears it by about 6%. Colour is to be revisited once shapes settle.
 - **Willys Jeep** measured against a four-view. The windscreen is folded
   flat on the bonnet, as the plan view shows, instead of standing raised
   with opaque glass; raised glass would have needed the alpha blending

@@ -211,10 +211,11 @@ Decisions already taken, so they are not reopened by accident:
 
 Known weak points:
 
-- The Panzer IV's sprite passes the faction luminance rule
-  ([ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md))
-  by 0.0001. Setting its hull between the tracks replaced a broad sunlit roof
-  with shadowed track guards.
+- Colour is provisional. Accurate shapes carry more self-shadow than the
+  first models did, and dunkelgelb was lightened to keep the Panzer IV above
+  the terrain
+  ([ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md)).
+  The palette is to be revisited as a whole once the shapes settle.
 - The hero preview camera crops the Bedford's tilt.
 
 Also outstanding: no game code, no Bevy-side verification of the axis

@@ -84,25 +84,51 @@ RETURN_ROLLER_Y = (-1.50, -0.55, 0.45, 1.45)
 # The side skirts. Thin, flat, and standing well proud of the hull on a
 # hanger rail carried by brackets from the superstructure side. Without the
 # rail and brackets they read as panels floating beside the tank.
+#
+# Not a rectangle. The top edge is chamfered down at both ends, and a short
+# front panel angles in toward the front of the track guard: the outline
+# that makes a Schuerzen-hung Panzer IV recognisable in side view. Given as a
+# plan-view path of (x, y, bottom, top), for the +X side.
 SKIRT_X = 1.665
 SKIRT_THICKNESS = 0.05
-SKIRT_TOP_Z = 1.53
-SKIRT_BOTTOM_Z = 0.75
-SKIRT_FRONT_Y = -2.38
-SKIRT_REAR_Y = 2.46
-SKIRT_BRACKET_Y = (-1.80, -0.60, 0.60, 1.80)
+SKIRT_RAIL_Z = 1.65
+SKIRT_PATH = (
+    (1.45, -2.68, 0.82, 1.26),     # the angled front panel's leading edge
+    (SKIRT_X, -2.38, 0.75, 1.53),
+    (SKIRT_X, -1.67, 0.75, 1.69),
+    (SKIRT_X, 1.97, 0.75, 1.69),
+    (SKIRT_X, 2.46, 0.75, 1.53),
+)
+SKIRT_RAIL_Y = (-1.67, 1.97)
+SKIRT_BRACKET_Y = (-1.50, -0.50, 0.70, 1.80)
 
 TURRET_FRONT_Y = -1.00
 TURRET_REAR_Y = 0.97
 TURRET_WIDTH = 1.80
 TURRET_ROOF_Z = 2.25
 
-# The turret Schuerzen wrap the sides and the back of the turret, enclosing
-# the stowage bin behind it, on short standoff brackets.
+# The turret Schuerzen wrap the whole turret on short standoff brackets:
+# angled faces closing in to the turret front either side of the mantlet,
+# long flat sides, cut-off rear corners, and the back enclosing the stowage
+# bin. Read off the plan view as a path in (x, y), and stretched fore and aft
+# to the side view's length, since the plan drawing is the coarser of the two.
 TURRET_SKIRT_X = 1.24
-TURRET_SKIRT_FRONT_Y = -0.75
 TURRET_SKIRT_REAR_Y = 1.84
 TURRET_SKIRT_BOTTOM_Z = 1.79
+TURRET_SKIRT_OUTLINE = (
+    (0.60, -0.98),
+    (1.02, -0.72),
+    (TURRET_SKIRT_X, -0.40),
+    (TURRET_SKIRT_X, 0.95),
+    (1.05, 1.55),
+    (0.60, TURRET_SKIRT_REAR_Y),
+    (-0.60, TURRET_SKIRT_REAR_Y),
+    (-1.05, 1.55),
+    (-TURRET_SKIRT_X, 0.95),
+    (-TURRET_SKIRT_X, -0.40),
+    (-1.02, -0.72),
+    (-0.60, -0.98),
+)
 
 GUN_Z = 1.99
 BARREL_BREECH_Y = -1.25
@@ -224,20 +250,17 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     # Panels hung from a rail, the rail carried on brackets from the
     # superstructure side. The gap between panel and hull is real; the
     # brackets are what make it read as deliberate.
-    skirt_length = SKIRT_REAR_Y - SKIRT_FRONT_Y
-    skirt_centre_y = (SKIRT_FRONT_Y + SKIRT_REAR_Y) / 2.0
+    rail_length = SKIRT_RAIL_Y[1] - SKIRT_RAIL_Y[0]
+    rail_centre_y = (SKIRT_RAIL_Y[0] + SKIRT_RAIL_Y[1]) / 2.0
     for side, sign in (("l", 1.0), ("r", -1.0)):
-        skirt = meshbuild.box(
-            f"skirt_{side}",
-            (SKIRT_THICKNESS, skirt_length, SKIRT_TOP_Z - SKIRT_BOTTOM_Z),
-            (sign * SKIRT_X, skirt_centre_y, (SKIRT_TOP_Z + SKIRT_BOTTOM_Z) / 2.0),
-        )
+        path = [(sign * x, y, bottom, top) for x, y, bottom, top in SKIRT_PATH]
+        skirt = meshbuild.plan_wall(f"skirt_{side}", path, SKIRT_THICKNESS)
         parts.append(assign(skirt, palette.GERMAN_DUNKELGELB_DUSTY))
 
         rail = meshbuild.box(
             f"skirt_rail_{side}",
-            (0.06, skirt_length, 0.06),
-            (sign * (SKIRT_X - 0.05), skirt_centre_y, SKIRT_TOP_Z - 0.04),
+            (0.06, rail_length, 0.06),
+            (sign * (SKIRT_X - 0.05), rail_centre_y, SKIRT_RAIL_Z),
         )
         parts.append(assign(rail, palette.GERMAN_DUNKELGELB))
 
@@ -246,7 +269,7 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
             bracket = meshbuild.box(
                 f"skirt_bracket_{side}{index}",
                 (bracket_span, 0.06, 0.06),
-                (sign * (HULL_WIDTH / 2.0 + bracket_span / 2.0), y, SKIRT_TOP_Z - 0.04),
+                (sign * (HULL_WIDTH / 2.0 + bracket_span / 2.0), y, SKIRT_RAIL_Z),
             )
             parts.append(assign(bracket, palette.GERMAN_DUNKELGELB))
 
@@ -255,32 +278,23 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     meshbuild.bevel(turret, width=0.04, segments=2)
     parts.append(assign(turret, palette.GERMAN_DUNKELGELB))
 
-    turret_skirt_height = TURRET_ROOF_Z - TURRET_SKIRT_BOTTOM_Z
-    turret_skirt_z = (TURRET_ROOF_Z + TURRET_SKIRT_BOTTOM_Z) / 2.0
-    turret_skirt_length = TURRET_SKIRT_REAR_Y - TURRET_SKIRT_FRONT_Y
-    for side, sign in (("l", 1.0), ("r", -1.0)):
-        turret_skirt = meshbuild.box(
-            f"turret_skirt_{side}",
-            (SKIRT_THICKNESS, turret_skirt_length, turret_skirt_height),
-            (sign * TURRET_SKIRT_X, (TURRET_SKIRT_FRONT_Y + TURRET_SKIRT_REAR_Y) / 2.0, turret_skirt_z),
-        )
-        parts.append(assign(turret_skirt, palette.GERMAN_DUNKELGELB_DUSTY))
+    turret_skirt = meshbuild.plan_wall(
+        "turret_skirt",
+        [(x, y, TURRET_SKIRT_BOTTOM_Z, TURRET_ROOF_Z) for x, y in TURRET_SKIRT_OUTLINE],
+        SKIRT_THICKNESS,
+    )
+    parts.append(assign(turret_skirt, palette.GERMAN_DUNKELGELB_DUSTY))
 
-        standoff_span = TURRET_SKIRT_X - TURRET_WIDTH / 2.0 + 0.05
-        for index, y in enumerate((-0.35, 0.55)):
+    standoff_z = (TURRET_SKIRT_BOTTOM_Z + TURRET_ROOF_Z) / 2.0 + 0.12
+    standoff_span = TURRET_SKIRT_X - TURRET_WIDTH / 2.0 + 0.05
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        for index, y in enumerate((-0.20, 0.60)):
             standoff = meshbuild.box(
                 f"turret_standoff_{side}{index}",
                 (standoff_span, 0.06, 0.06),
-                (sign * (TURRET_SKIRT_X - standoff_span / 2.0), y, turret_skirt_z + 0.12),
+                (sign * (TURRET_SKIRT_X - standoff_span / 2.0), y, standoff_z),
             )
             parts.append(assign(standoff, palette.GERMAN_DUNKELGELB))
-
-    turret_skirt_back = meshbuild.box(
-        "turret_skirt_back",
-        (TURRET_SKIRT_X * 2.0, SKIRT_THICKNESS, turret_skirt_height),
-        (0.0, TURRET_SKIRT_REAR_Y, turret_skirt_z),
-    )
-    parts.append(assign(turret_skirt_back, palette.GERMAN_DUNKELGELB_DUSTY))
 
     cupola = meshbuild.cylinder(
         "cupola", 0.36, 0.30, center=(0.0, 0.58, TURRET_ROOF_Z + 0.15), axis="Z", segments=12
@@ -328,10 +342,12 @@ def build(spec: VehicleSpec) -> list[bpy.types.Object]:
     parts.append(assign(brake, palette.GUN_STEEL))
 
     # --- stowage ------------------------------------------------------------
-    # The stowage bin fills the space behind the turret inside its skirts.
+    # The stowage bin fills the space behind the turret, inside the skirt's
+    # cut-off rear corners.
+    bin_rear_y = TURRET_SKIRT_REAR_Y - 0.14
     stowage_box = meshbuild.box(
-        "stowage_box", (1.30, TURRET_SKIRT_REAR_Y - TURRET_REAR_Y, 0.34),
-        (0.0, (TURRET_REAR_Y + TURRET_SKIRT_REAR_Y) / 2.0, TURRET_ROOF_Z - 0.19),
+        "stowage_box", (1.20, bin_rear_y - TURRET_REAR_Y, 0.34),
+        (0.0, (TURRET_REAR_Y + bin_rear_y) / 2.0, TURRET_ROOF_Z - 0.19),
     )
     meshbuild.bevel(stowage_box, width=0.03, segments=2)
     parts.append(assign(stowage_box, palette.GERMAN_DUNKELGELB_DUSTY))
