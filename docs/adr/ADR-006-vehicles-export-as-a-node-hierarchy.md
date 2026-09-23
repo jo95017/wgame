@@ -54,14 +54,28 @@ hierarchy:
   break the translation-only accumulation that every measurement depends on;
   scales would let a vehicle of the wrong size pass its dimension checks.
 - `glb.scene_bounds` and `glb.bounds_for_material` now walk the scene graph
-  and accumulate node translations. This mattered more than it looks: the
-  mirror-detection marker is the Firefly's loader hatch, which lives in the
-  turret group, so without the walk that test would have started measuring
-  the hatch relative to the turret ring and quietly stopped detecting
-  anything.
+  and accumulate node translations. Measured: without the walk the Firefly
+  reports a height of 1.959 m instead of 2.740 m, because the turret's
+  vertices are stored relative to its ring. That is a 29% error, and it would
+  have been caught **loudly** — the export validator rejects a vehicle whose
+  bounding box disagrees with its spec.
+
+  > **Correction (2026-09-23).** This record first claimed the walk also
+  > rescued the mirror-detection test, on the grounds that its marker — the
+  > loader's hatch — lives inside the turret group and would otherwise have
+  > been measured relative to the turret ring. That was asserted without
+  > checking and is **false**. The turret pivot lies on the centreline, so its
+  > x component is zero and the hatch's x-span is `-0.640..-0.160` either way.
+  > The mirror test was never at risk. The walk is justified by the bounding
+  > box alone, and the failure it prevents is a loud one rather than a silent
+  > one, which is a materially weaker argument than the one originally given
+  > here.
 - Ground contact is measured across the whole assembly in world space. The
-  old local-mesh measurement would have read the turret relative to its own
-  ring and concluded the tank was floating two metres in the air.
+  old check read only the root object, and measured (again, rather than
+  assumed): the hull's own lowest point is exactly 0.000, so it would have
+  gone on passing while simply never looking at the turret at all. A turret
+  positioned below the hull floor would not have been noticed. That failure
+  *is* a silent one, unlike the bounding-box case above.
 - Camera framing spans children, or the turret and gun fall outside the shot.
 
 The general lesson is worth stating plainly: introducing a transform anywhere

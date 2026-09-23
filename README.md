@@ -157,7 +157,39 @@ same pixel size makes a Jeep the size of a Sherman.
 
 ## Status
 
-Assets are complete and validated. Not yet done: no game code, no Bevy-side
-verification, no damaged or destroyed variants, and the sprite camera pitch is
-a guess at 50 degrees until a real game camera exists. Tracked in git-bug —
-see [the git-bug workflow](docs/git-bug-workflow.md).
+**Paused 2026-09-23**, on branch `graphics/vehicle-assets`, unmerged. All five
+vehicles build and validate; 132 tests pass. Work is tracked in git-bug — see
+[the git-bug workflow](docs/git-bug-workflow.md) — and issue `d77052b` carries
+the full resumption notes.
+
+An accuracy pass is **partly through**. The governing rule for it came out of
+review and is worth repeating, because it overrides earlier decisions:
+
+> A simple shape still has to be recognisable to someone who knows the
+> original, so it must carry the distinctive characteristics of the design.
+
+Where that conflicts with a legibility tweak, accuracy wins. Two first-pass
+optimisations have already been reversed under it.
+
+| Vehicle | State |
+|---------|-------|
+| Sherman Firefly | Reworked, three rounds. Done. |
+| Hawker Typhoon | Reworked. One item left: the spinner may be back to front. |
+| Bedford lorry | Not started. Remove the star; the tilt should be square in section and a distinctly different green. |
+| Willys Jeep | Not started. Fold the windscreen down, or make the glass genuinely transparent. |
+| Panzer IV | Not started. Hull should sit inboard of the tracks; the Schürzen read as floating. |
+
+Decisions already taken, so they are not reopened by accident:
+
+- **No propeller haze disc.** The Typhoon's propeller is a spinner only. This
+  keeps ADR-003's no-alpha rule intact across the whole set.
+- **Recognition marking is the star-in-circle**, drawn as a star inside a
+  *ring* with hull colour showing between — not a filled disc.
+- **The Bedford's star is still to be removed.** The circle decision was about
+  the form of the marking where one is carried, not about reinstating it.
+
+Also outstanding: no game code, no Bevy-side verification of the axis
+convention (the one unverified link in the chain — see
+[ADR-002](docs/adr/ADR-002-build-frame-and-axis-convention.md)), no damaged or
+destroyed variants, and the sprite camera pitch is a guess at 50 degrees until
+a real game camera exists.
