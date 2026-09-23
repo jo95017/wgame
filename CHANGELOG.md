@@ -1,5 +1,70 @@
 # Changelog
 
+## 2026-09-23
+
+Accuracy pass, after review feedback. The governing rule for the asset set is
+now explicit: a simple shape still has to be recognisable to someone who knows
+the original, so it must carry the distinctive characteristics of the design.
+Where that conflicts with a legibility tweak, accuracy wins.
+
+### Changed
+
+- **Sherman Firefly** reworked. Hull widened to 2.62 m, flush with the track
+  outer faces, reversing a first-pass tweak that had narrowed it so the tracks
+  would read as dark strips from above. Glacis is now the dominant front plate
+  with the driver hatches lying flush on the slope, the cast nose protrudes
+  properly, the side view is a trapezoid rather than a box, and applique
+  armour was added. The separate turret bustle is gone, so the counterweight
+  now bolts straight onto the round turret.
+- **Hawker Typhoon** reworked. The wing is low-mounted rather than mid, and
+  its planform now pivots on the leading edge, so the taper falls on the
+  trailing edge as it should instead of producing a symmetrical dart. Canopy,
+  chin radiator and tail are curved rather than bevelled boxes. Roundels moved
+  outboard of the identification stripes. The propeller blades are removed: a
+  propeller in flight is at most a haze, and four static blades read as a
+  stopped engine.
+- Typhoon recorded height corrected from 3.06 m to 2.59 m. The old figure was
+  set by the propeller blades themselves; the extremes are now the chin
+  radiator and the fin tip.
+- Sherman recorded width corrected from 2.72 m to 2.67 m, since sandshields
+  are not modelled.
+
+### Fixed
+
+- **One Typhoon tailplane was built reversed left to right.** ``scale_end``
+  always applies at the +X cap of an extrusion, which is the outboard end to
+  starboard and the *inboard* end to port, so the port tailplane tapered
+  toward the fuselage. It is now mirrored from the starboard one, as the wings
+  already were.
+- The Typhoon's tail was detached: the fin sat at z = 2.52 against a fuselage
+  top of 2.45 and ran 0.8 m aft of where the fuselage ended. The tail cone now
+  runs the full length.
+- The Sherman's exhaust was buried inside the hull once the tail was
+  straightened, contributing nothing but triangles.
+
+### Added
+
+- ``test_vehicle_is_not_mirrored``. Mirroring is an isometry: it preserves the
+  bounding box, triangle count, axis order, lateral symmetry and ground
+  contact, so every other test in the suite passes on a mirrored model.
+  Vehicles now nominate a chirality marker in the registry - a material used
+  by exactly one off-centre part. The Firefly uses its loader's hatch. The
+  test was verified to fail by flipping the expected side.
+- ``meshbuild.slope_plate_profile``, for plates lying flush on a sloped
+  surface such as a glacis.
+- ``glb.bounds_for_material``, which locates a single part inside an exported
+  file from the accessor bounds alone.
+
+### Notes
+
+- Sourced the claim about Allied white stars on British vehicles, after being
+  asked for a source I did not have. The marking was real, but "widely
+  applied" overstated it: on British tanks it was rare and rear-turret only,
+  and the ground star was 8-12 inches. A separate 1943 aerial recognition
+  marking - a white star within a white circle, 15-60 inches, on horizontal
+  surfaces - is the one our deck star actually matches, and it needs the
+  circle adding. Recorded against git-bug 812be80.
+
 ## 2026-09-22
 
 ### Added

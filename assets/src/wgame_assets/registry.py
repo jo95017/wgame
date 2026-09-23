@@ -122,13 +122,15 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         length=9.73,
         width=12.67,     # wingspan
         # The airborne bounding box, measured from the built model, not the
-        # 4.67 m quoted for a Typhoon sitting on its tailwheel with the
-        # propeller vertical. Modelled in flight with the gear up, the
-        # vertical extent runs from the lowest propeller blade to the fin
-        # tip. The blade phase is fixed, so this is deterministic and gets a
-        # tight tolerance: if someone changes the propeller pose, this SHOULD
-        # fail, because the recorded height would then be wrong.
-        height=3.06,
+        # 4.67 m quoted for a Typhoon sitting on its tailwheel. Modelled in
+        # flight with the gear up, the vertical extent now runs from the
+        # bottom of the chin radiator to the fin tip.
+        #
+        # This was 3.06 m while the propeller had modelled blades, which set
+        # the extremes themselves. Removing them - a spinning propeller is at
+        # most a haze, never four static blades - moved both extremes onto
+        # the airframe, where they belong and are far more stable.
+        height=2.59,
         triangle_budget=3600,
         module="typhoon",
         tolerance=0.06,
