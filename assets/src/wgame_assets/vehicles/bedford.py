@@ -107,9 +107,7 @@ def _cab_profile() -> list[tuple[float, float]]:
     the back of the cab, then forward along its bottom edge and up and over
     the wheel arch.
     """
-    # Where the arc crosses the cab's bottom edge.
-    start = math.degrees(math.asin((CAB_BOTTOM_Z - ARCH_CENTER[1]) / ARCH_RADIUS))
-    arch = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS, start, 180.0 - start, segments=10)
+    arch = _wheel_well_profile()
     return [
         (-2.78, 0.85),
         (-2.85, 1.00),
@@ -131,6 +129,12 @@ def _mudguard_profile() -> list[tuple[float, float]]:
     outer = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS + MUDGUARD_DEPTH, 25.0, 155.0, segments=10)
     inner = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS, 155.0, 25.0, segments=10)
     return [*outer, *inner]
+
+
+def _wheel_well_profile() -> list[tuple[float, float]]:
+    """The arch opening itself, closed along the cab's bottom edge."""
+    start = math.degrees(math.asin((CAB_BOTTOM_Z - ARCH_CENTER[1]) / ARCH_RADIUS))
+    return meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS, start, 180.0 - start, segments=10)
 
 
 def _running_gear() -> list[bpy.types.Object]:
@@ -185,6 +189,16 @@ def _cab() -> list[bpy.types.Object]:
         )
         meshbuild.shade_smooth(mudguard, angle=30.0)
         parts.append(assign(mudguard, palette.BRITISH_OLIVE))
+
+        # The inner wall of the wheel well, just inboard of the tyre, under
+        # the mudguard's inner edge. The arch is cut through the whole cab,
+        # so without it the gap over the tyre looked straight through the
+        # vehicle from any angle.
+        well_wall_x = MUDGUARD_X - MUDGUARD_WIDTH / 2.0 - 0.02
+        well = meshbuild.extrude_profile(
+            f"wheel_well_{side}", _wheel_well_profile(), 0.04, x_center=sign * well_wall_x
+        )
+        parts.append(assign(well, palette.BRITISH_OLIVE))
 
         headlamp = meshbuild.cylinder(
             f"headlamp_{side}", 0.12, 0.10,

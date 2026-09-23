@@ -8,6 +8,8 @@
   the tyre, with a 0.15 m mudguard lip above that, as drawn. It stood at
   1.40 m, leaving about half a wheel of empty space: the drawing's lip line
   had been read as the opening.
+  Wheel-well walls inboard of each front tyre close the arch, which is cut
+  through the whole cab and could be seen straight through from any angle.
 - **Jeep steering wheel** is a black rim with three spokes, tilted about 44
   degrees as drawn, on a column running down into the scuttle. It was a
   flat green disc floating above the floor. New `meshbuild.ring` and
