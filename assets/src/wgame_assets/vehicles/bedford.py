@@ -13,7 +13,7 @@ Its other characteristics, and the model is built around them:
 2. **A square tilt.** Flat sides and a flat roof with only small rounded
    corners, over a body exactly as wide. Not a half-round arch.
 3. **Single large wheels all round**, 4x4, the front pair under the cab and
-   set high in their arches.
+   close under their arches.
 4. **The roof hatch.** A ring on the cab roof over the passenger's seat,
    on the left: the observation hatch. It is the one one-sided feature big
    enough to see, so it doubles as the mirror check.
@@ -33,6 +33,8 @@ wide against a published 2.26.
 """
 
 from __future__ import annotations
+
+import math
 
 import bpy
 
@@ -62,10 +64,17 @@ CAB_REAR_Y = -1.39
 CAB_ROOF_Z = 2.59
 CAB_BOTTOM_Z = 0.95
 
-# The wheel arch cut into the cab side, high over the front tyre: centred on
-# the cab's bottom edge, so it rises straight out of it with no step.
-ARCH_CENTER = (FRONT_AXLE_Y, CAB_BOTTOM_Z)
-ARCH_RADIUS = 0.45
+# The wheel arch cut into the cab side. Its edge stands about 0.17 m above
+# the tyre, under a fifth of the wheel's diameter, with a 0.15 m mudguard lip
+# above that to 1.32 m: the drawing has both lines. An earlier version put
+# the opening at 1.40 m, reading the lip's line as the opening's, and left
+# half a wheel of empty space over the tyre.
+#
+# A shallow arc, centred below the cab floor so that its sides still clear
+# the tyre where they meet the bottom edge of the cab.
+ARCH_CENTER = (FRONT_AXLE_Y, 0.62)
+ARCH_RADIUS = 0.55
+MUDGUARD_DEPTH = 0.15
 
 GRILLE_WIDTH = 0.74
 MUDGUARD_X = 0.90
@@ -98,7 +107,9 @@ def _cab_profile() -> list[tuple[float, float]]:
     the back of the cab, then forward along its bottom edge and up and over
     the wheel arch.
     """
-    arch = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS, 0.0, 180.0, segments=10)
+    # Where the arc crosses the cab's bottom edge.
+    start = math.degrees(math.asin((CAB_BOTTOM_Z - ARCH_CENTER[1]) / ARCH_RADIUS))
+    arch = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS, start, 180.0 - start, segments=10)
     return [
         (-2.78, 0.85),
         (-2.85, 1.00),
@@ -111,16 +122,14 @@ def _cab_profile() -> list[tuple[float, float]]:
         (-1.50, CAB_ROOF_Z),
         (CAB_REAR_Y, 2.50),
         (CAB_REAR_Y, CAB_BOTTOM_Z),
-        (ARCH_CENTER[0] + ARCH_RADIUS, CAB_BOTTOM_Z),
         *arch,
-        (ARCH_CENTER[0] - ARCH_RADIUS, CAB_BOTTOM_Z),
     ]
 
 
 def _mudguard_profile() -> list[tuple[float, float]]:
     """A curved mudguard over the front wheel, following the cab's arch."""
-    outer = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS + 0.06, 0.0, 180.0, segments=10)
-    inner = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS - 0.03, 180.0, 0.0, segments=10)
+    outer = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS + MUDGUARD_DEPTH, 25.0, 155.0, segments=10)
+    inner = meshbuild.arc_points(ARCH_CENTER, ARCH_RADIUS, 155.0, 25.0, segments=10)
     return [*outer, *inner]
 
 

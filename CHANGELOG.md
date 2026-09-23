@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **Bedford front wheel arch lowered.** Its edge is now about 0.17 m above
+  the tyre, with a 0.15 m mudguard lip above that, as drawn. It stood at
+  1.40 m, leaving about half a wheel of empty space: the drawing's lip line
+  had been read as the opening.
 - **Jeep steering wheel** is a black rim with three spokes, tilted about 44
   degrees as drawn, on a column running down into the scuttle. It was a
   flat green disc floating above the floor. New `meshbuild.ring` and
