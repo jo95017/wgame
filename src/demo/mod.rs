@@ -6,9 +6,11 @@
 pub mod camera;
 pub mod capture;
 pub mod card;
+pub mod clock;
 pub mod combat;
 pub mod convert;
 pub mod effects;
+pub mod news;
 pub mod orders;
 pub mod scene;
 pub mod spotting;
@@ -31,9 +33,16 @@ pub struct Options {
     pub texture_size: usize,
     pub capture: Option<PathBuf>,
     pub frames: u32,
+    /// Capture a running battle rather than the target's frozen moment.
+    pub live: bool,
+    /// Seconds of game time to let pass before capturing.
+    pub after: f32,
+    /// Game speed relative to real time.
+    pub speed: f32,
 }
 
-pub const USAGE: &str = "usage: wgame [--seed N] [--texture SIZE] [--capture OUT.png [--frames N]]";
+pub const USAGE: &str = "usage: wgame [--seed N] [--texture SIZE] [--speed X] \
+    [--capture OUT.png [--frames N] [--live [--after SECONDS]]]";
 
 impl Options {
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, String> {
@@ -42,6 +51,9 @@ impl Options {
             texture_size: 4096,
             capture: None,
             frames: 120,
+            live: false,
+            after: 0.0,
+            speed: 1.0,
         };
         let mut args = args.into_iter();
         while let Some(flag) = args.next() {
@@ -59,6 +71,9 @@ impl Options {
                         .parse()
                         .map_err(|e| format!("bad frame count: {e}"))?
                 }
+                "--live" => o.live = true,
+                "--after" => o.after = value()?.parse().map_err(|e| format!("bad time: {e}"))?,
+                "--speed" => o.speed = value()?.parse().map_err(|e| format!("bad speed: {e}"))?,
                 other => return Err(format!("unknown option {other}")),
             }
         }
@@ -67,6 +82,26 @@ impl Options {
                 "texture size {} must be a power of two between 256 and 16384",
                 o.texture_size
             ));
+        }
+        if !(clock::MIN_SPEED..=clock::MAX_SPEED).contains(&o.speed) {
+            return Err(format!(
+                "--speed {} must be between {} and {}",
+                o.speed,
+                clock::MIN_SPEED,
+                clock::MAX_SPEED
+            ));
+        }
+        if !(0.0..=3600.0).contains(&o.after) {
+            return Err(format!(
+                "--after {} must be between 0 and 3600 seconds",
+                o.after
+            ));
+        }
+        if (o.live || o.after > 0.0) && o.capture.is_none() {
+            return Err("--live and --after only apply with --capture".to_string());
+        }
+        if o.after > 0.0 && !o.live {
+            return Err("--after needs --live: the frozen moment does not change".to_string());
         }
         if o.frames < 8 {
             return Err(format!(
@@ -145,25 +180,37 @@ pub fn run(options: Options) -> AppExit {
         )
             .chain(),
     );
-    // A capture shows the scenario's own view; nothing may move it.
+    let speed = options.speed;
+    app.add_systems(Startup, move |mut time: ResMut<Time<Virtual>>| {
+        time.set_relative_speed(speed)
+    });
+    let frozen = options.capture.is_some() && !options.live;
+    if frozen {
+        app.insert_resource(Frozen);
+    } else {
+        // The battle itself.
+        app.add_plugins((combat::plugin, news::plugin))
+            .add_systems(Update, scene::char_burnt);
+    }
+    // Only a person at the controls; a capture shows the scenario's own view
+    // and nothing may move it.
     if options.capture.is_none() {
         app.add_systems(Update, camera::steer.before(camera::follow))
             .add_plugins((
                 orders::plugin,
                 spotting::plugin,
                 card::plugin,
-                combat::plugin,
-            ))
-            .add_systems(Update, scene::char_burnt);
+                clock::plugin,
+            ));
     }
     if let Some(path) = options.capture {
-        app.insert_resource(Frozen)
-            .insert_resource(capture::Capture {
-                path,
-                frames: options.frames,
-                size: UVec2::new(WIDTH, HEIGHT),
-            })
-            .add_plugins(capture::plugin);
+        app.insert_resource(capture::Capture {
+            path,
+            frames: options.frames,
+            after: options.after,
+            size: UVec2::new(WIDTH, HEIGHT),
+        })
+        .add_plugins(capture::plugin);
     }
     app.run()
 }
@@ -183,6 +230,7 @@ mod tests {
             (o.seed, o.texture_size, o.capture, o.frames),
             (1944, 4096, None, 120)
         );
+        assert!(!o.live && o.after == 0.0 && o.speed == 1.0);
     }
 
     #[test]
@@ -199,5 +247,27 @@ mod tests {
         assert!(parse(&["--texture", "1000"]).is_err());
         assert!(parse(&["--frames", "2"]).is_err());
         assert!(parse(&["--fly"]).is_err());
+        assert!(parse(&["--speed", "100"]).is_err());
+        assert!(parse(&["--live"]).is_err(), "--live without --capture");
+        assert!(
+            parse(&["--capture", "a.png", "--after", "30"]).is_err(),
+            "--after without --live"
+        );
+    }
+
+    #[test]
+    fn a_live_capture_parses() {
+        let o = parse(&[
+            "--capture",
+            "a.png",
+            "--live",
+            "--after",
+            "90",
+            "--speed",
+            "8",
+        ])
+        .unwrap();
+        assert!(o.live);
+        assert_eq!((o.after, o.speed), (90.0, 8.0));
     }
 }

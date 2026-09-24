@@ -12,8 +12,8 @@ use super::orders::SelectionRing;
 use super::units::{Motion, Vehicle};
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::scenery::{self, Layer, foliage};
-use crate::worldgen::bake;
 use crate::worldgen::scenario::Condition;
+use crate::worldgen::{World, bake};
 use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::camera::Exposure;
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -81,6 +81,39 @@ fn vertex_colour_material(roughness: f32) -> StandardMaterial {
         reflectance: 0.4,
         ..default()
     }
+}
+
+/// The Typhoon's model, which the live game flies.
+#[derive(Component)]
+pub struct TyphoonModel;
+
+/// Puts a ground vehicle on the map at `pos`, facing `heading` (radians
+/// anticlockwise from east), sitting on the ground. A vehicle already
+/// destroyed is charred when its model has loaded.
+pub fn spawn_vehicle(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    root: Entity,
+    world: &World,
+    vehicle: Vehicle,
+    pos: Vec2,
+    heading: f32,
+) -> Entity {
+    let at = pos.extend(world.height.at(pos));
+    let rotation = vehicle_rotation(heading, world.height.normal(pos), 0.0, 0.0);
+    let scene = assets
+        .load(GltfAssetLabel::Scene(0).from_asset(format!("gltf/{}.glb", vehicle.kind.asset())));
+    let mut spawned = commands.spawn((
+        WorldAssetRoot(scene),
+        Transform::from_translation(at).with_rotation(rotation),
+        vehicle,
+        Motion::at_rest(pos, heading),
+        ChildOf(root),
+    ));
+    if vehicle.condition != Condition::Active {
+        spawned.insert(Burnt).observe(burn);
+    }
+    spawned.id()
 }
 
 /// A vehicle that has burnt: every part of it gets the burnt material,
@@ -162,30 +195,27 @@ pub fn setup(
         ..default()
     })));
     for d in &sc.deployments {
-        let at = d.pos.extend(world.height.at(d.pos));
-        let rotation = vehicle_rotation(d.heading, world.height.normal(d.pos), 0.0, 0.0);
-        let scene = assets
-            .load(GltfAssetLabel::Scene(0).from_asset(format!("gltf/{}.glb", d.vehicle.asset())));
-        let mut vehicle = commands.spawn((
-            WorldAssetRoot(scene),
-            Transform::from_translation(at).with_rotation(rotation),
-            Vehicle {
-                kind: d.vehicle,
-                faction: d.faction,
-                condition: d.condition,
-            },
-            Motion::at_rest(d.pos, d.heading),
-            ChildOf(root),
-        ));
-        if d.condition != Condition::Active {
-            vehicle.insert(Burnt).observe(burn);
-        }
+        let vehicle = Vehicle {
+            kind: d.vehicle,
+            faction: d.faction,
+            condition: d.condition,
+        };
+        spawn_vehicle(
+            &mut commands,
+            &assets,
+            root,
+            world,
+            vehicle,
+            d.pos,
+            d.heading,
+        );
     }
     let ty = &sc.tableau.typhoon;
     let rotation = vehicle_rotation(ty.heading, Vec3::Z, -6f32.to_radians(), 8f32.to_radians());
     commands.spawn((
         WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset("gltf/typhoon.glb"))),
         Transform::from_translation(ty.pos).with_rotation(rotation),
+        TyphoonModel,
         ChildOf(root),
     ));
 

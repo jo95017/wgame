@@ -26,6 +26,8 @@ pub struct Capture {
     pub path: PathBuf,
     /// Frames to time once everything is loaded, before the screenshot.
     pub frames: u32,
+    /// Seconds of game time to let pass after loading before timing.
+    pub after: f32,
     /// Size of the captured image, pixels.
     pub size: UVec2,
 }
@@ -49,6 +51,8 @@ struct Progress {
     frame_times: Vec<f32>,
     requested: bool,
     black_frames: u32,
+    /// Game time when everything had loaded.
+    loaded_at: Option<f32>,
 }
 
 /// Needs the `Capture` resource inserted first.
@@ -69,11 +73,13 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, step);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn step(
     mut commands: Commands,
     capture: Res<Capture>,
     mut progress: ResMut<Progress>,
-    time: Res<Time>,
+    time: Res<Time<Real>>,
+    game: Res<Time<Virtual>>,
     scenes: Query<(), With<WorldAssetRoot>>,
     target: Res<CaptureTarget>,
     mut exit: MessageWriter<AppExit>,
@@ -91,6 +97,10 @@ fn step(
             progress.requested = true;
             exit.write(AppExit::error());
         }
+        return;
+    }
+    let loaded_at = *progress.loaded_at.get_or_insert(game.elapsed_secs());
+    if game.elapsed_secs() - loaded_at < capture.after {
         return;
     }
     progress.frame_times.push(time.delta_secs() * 1000.0);

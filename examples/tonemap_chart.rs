@@ -104,6 +104,7 @@ fn main() -> ExitCode {
         .insert_resource(Capture {
             path: PathBuf::from(out),
             frames: 16,
+            after: 0.0,
             size: UVec2::new(w, h),
         })
         .add_plugins(capture::plugin)

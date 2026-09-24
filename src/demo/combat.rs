@@ -6,8 +6,9 @@
 //! fights the same battle, given the same orders at the same moments.
 
 use super::effects::{self, EffectAssets, Fade, Flying};
+use super::news::News;
 use super::scene::Burnt;
-use super::units::{Motion, Vehicle};
+use super::units::{Motion, Vehicle, side};
 use super::{Battlefield, MapRoot};
 use crate::worldgen::rng::Rng;
 use crate::worldgen::scenario::{Condition, VehicleType};
@@ -144,6 +145,8 @@ struct Round {
     /// The vehicle it will hit, if it hits, and whether that destroys it.
     hit: Option<(Entity, bool)>,
     gun: bool,
+    /// Who fired it, for the news.
+    shooter: VehicleType,
 }
 
 /// A burning vehicle: its flames and their light, and how long they have left.
@@ -155,26 +158,30 @@ pub struct OnFire {
 
 /// The battle's dice.
 #[derive(Resource)]
-struct Dice(Rng);
+pub struct Dice(pub Rng);
 
+/// Needs the `Battlefield` resource inserted first, for the battle's seed.
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, arm.after(super::scene::setup))
+    let seed = app.world().resource::<Battlefield>().world.seed;
+    app.insert_resource(Dice(Rng::new(seed ^ 0xC0_4BA7)))
+        .add_observer(arm)
         .add_systems(Update, (fire, fly, ignite, burn_down).chain());
 }
 
-/// Gives every armed vehicle its gun, loaded at a random point in its
-/// reload so the opening shots do not all go off together.
-fn arm(mut commands: Commands, battlefield: Res<Battlefield>, vehicles: Query<(Entity, &Vehicle)>) {
-    let mut dice = Rng::new(battlefield.world.seed ^ 0xC0_4BA7);
-    for (entity, vehicle) in &vehicles {
-        if let Some(spec) = weapon(vehicle.kind) {
-            commands.entity(entity).insert(Gun {
-                spec,
-                ready_in: dice.range(0.5, spec.reload),
-            });
-        }
+/// Gives every armed vehicle its gun as it arrives, loaded at a random
+/// point in its reload so the opening shots do not all go off together.
+fn arm(
+    add: On<Add, Vehicle>,
+    mut commands: Commands,
+    vehicles: Query<&Vehicle>,
+    mut dice: ResMut<Dice>,
+) {
+    if let Ok(vehicle) = vehicles.get(add.entity)
+        && let Some(spec) = weapon(vehicle.kind)
+    {
+        let ready_in = dice.0.range(0.5, spec.reload);
+        commands.entity(add.entity).insert(Gun { spec, ready_in });
     }
-    commands.insert_resource(Dice(dice));
 }
 
 /// The nearest enemy a shooter at `from` can see and reach, as `(index,
@@ -279,6 +286,7 @@ fn fire(
             flight: muzzle.distance(to) / gun.spec.tracer_speed,
             hit,
             gun: gun.spec.gun,
+            shooter: shooter.kind,
         });
     }
 }
@@ -294,6 +302,7 @@ fn fly(
     mut rounds: Query<(Entity, &mut Round, &mut Transform)>,
     mut vehicles: Query<(&mut Vehicle, &mut Motion)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut news: MessageWriter<News>,
 ) {
     let root = *root;
     for (entity, mut round, mut transform) in &mut rounds {
@@ -310,6 +319,12 @@ fn fly(
                     && vehicle.condition == Condition::Active
                 {
                     vehicle.condition = Condition::Burning;
+                    news.write(News(format!(
+                        "{} ({}) destroyed by a {}",
+                        vehicle.kind.name(),
+                        side(vehicle.faction),
+                        round.shooter.name()
+                    )));
                     motion.order(Vec::new(), false);
                     motion.speed = 0.0;
                     commands.entity(target).insert(Burnt);

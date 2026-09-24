@@ -26,6 +26,14 @@ impl Vehicle {
     }
 }
 
+/// The name of a side.
+pub fn side(faction: Faction) -> &'static str {
+    match faction {
+        Faction::British => "British",
+        Faction::German => "German",
+    }
+}
+
 /// What a vehicle is doing, in a few words.
 pub fn status(v: &Vehicle, m: &Motion) -> String {
     match v.condition {

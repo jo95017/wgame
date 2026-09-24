@@ -9,8 +9,7 @@
 use super::MapCamera;
 use super::orders::{Pointer, Selected};
 use super::spotting::colour;
-use super::units::{Motion, Vehicle, status};
-use crate::worldgen::scenario::Faction;
+use super::units::{Motion, Vehicle, side, status};
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
@@ -233,10 +232,7 @@ fn show(
             });
         }
     }
-    let side = match vehicle.faction {
-        Faction::British => "British",
-        Faction::German => "German",
-    };
+    let side = side(vehicle.faction);
     for (part, words, tint) in [
         (card.name, vehicle.kind.name().to_string(), None),
         (card.side, side.to_string(), Some(colour(vehicle))),

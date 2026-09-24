@@ -159,7 +159,8 @@ pub fn steer(
     mut pinches: MessageReader<PinchGesture>,
     mut twists: MessageReader<RotationGesture>,
     window: Single<&Window, With<PrimaryWindow>>,
-    time: Res<Time>,
+    // Real time, so the camera still moves while the game is paused.
+    time: Res<Time<Real>>,
     mut rig: Single<&mut Rig>,
 ) {
     let dt = time.delta_secs();
@@ -235,7 +236,7 @@ pub fn steer(
 
 /// Eases the camera towards its target and places it.
 pub fn follow(
-    time: Res<Time>,
+    time: Res<Time<Real>>,
     battlefield: Res<Battlefield>,
     mut camera: Single<(&mut Rig, &mut Transform), With<MapCamera>>,
 ) {
