@@ -1,0 +1,332 @@
+//! The static battlefield: ground, scenery, vehicles, light, haze and the
+//! scenario camera, matching the Blender target renderer's setup.
+//!
+//! Everything is spawned under the map root in map coordinates (x east,
+//! y north, z up, metres). Blender quantities are converted with
+//! `blender_to_bevy()`, so values can be read across from the target script.
+
+use super::capture::{CaptureTarget, render_target};
+use super::convert;
+use super::{Battlefield, MapCamera, MapRoot};
+use crate::scenery::{self, Layer, foliage};
+use crate::worldgen::bake;
+use crate::worldgen::scenario::{Condition, Scenario};
+use bevy::anti_alias::taa::TemporalAntiAliasing;
+use bevy::camera::Exposure;
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::light::{CascadeShadowConfigBuilder, NotShadowCaster, ShadowFilteringMethod};
+use bevy::pbr::{ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel};
+use bevy::post_process::bloom::Bloom;
+use bevy::prelude::*;
+use bevy::render::view::ColorGrading;
+use bevy::world_serialization::WorldInstanceReady;
+use std::f32::consts::{FRAC_PI_2, PI};
+
+/// Scale from a Blender lamp, sky or emission strength to Bevy's photometric
+/// units. Blender displays scene radiance as is; Bevy multiplies luminance by
+/// the camera's exposure first. Scaling by the inverse of the exposure the
+/// camera uses makes a Blender value and its converted value display alike.
+pub fn blender_to_bevy() -> f32 {
+    1.0 / Exposure::BLENDER.exposure()
+}
+
+/// Where the sun shines from: south-west, 26 degrees up, as in the target.
+const SUN_ELEVATION: f32 = 26.0 * PI / 180.0;
+const SUN_AZIMUTH: f32 = 225.0 * PI / 180.0;
+
+/// PCSS light size for the sun. See the sun's spawn.
+const SOFT_SHADOW_SIZE: f32 = 40.0;
+
+/// Direction sunlight travels, in map coordinates.
+pub fn sun_direction() -> Vec3 {
+    let towards_sun = Vec3::new(
+        SUN_AZIMUTH.cos() * SUN_ELEVATION.cos(),
+        SUN_AZIMUTH.sin() * SUN_ELEVATION.cos(),
+        SUN_ELEVATION.sin(),
+    );
+    -towards_sun
+}
+
+/// Grading that makes Bevy's AgX display a scene as Blender 5.2's AgX does.
+/// The two differ: Bevy's spans 16.5 stops with the AgXc matrices, Blender's
+/// 25 stops in E-Gamut with its own curve. Fitted with
+/// `examples/tonemap_chart.rs` against the same chart rendered in Blender.
+pub fn color_grading() -> ColorGrading {
+    let mut grading = ColorGrading::default();
+    grading.global.exposure = -0.2;
+    grading.global.post_saturation = 1.18;
+    grading
+}
+
+/// Camera placement for a scenario pose: `(position, looking direction)`.
+pub fn camera_pose(sc: &Scenario, focus_height: f32) -> (Vec3, Vec3) {
+    let c = sc.camera;
+    let fwd = Vec3::new(
+        c.yaw.cos() * c.pitch.cos(),
+        c.yaw.sin() * c.pitch.cos(),
+        -c.pitch.sin(),
+    );
+    (c.focus.extend(focus_height) - fwd * c.distance, fwd)
+}
+
+/// A vehicle's rotation on the map. The models face glTF `+Z` with `+Y` up;
+/// Blender's import turns that into facing `-Y` with `+Z` up, and the target
+/// then yaws by `heading + 90` degrees (heading anticlockwise from east),
+/// tilts to the ground and applies any pitch and bank. The same chain here.
+pub fn vehicle_rotation(heading: f32, ground_normal: Vec3, pitch: f32, bank: f32) -> Quat {
+    let gltf_to_map = Quat::from_rotation_x(FRAC_PI_2);
+    let tilt = Quat::from_rotation_arc(Vec3::Z, ground_normal.normalize_or(Vec3::Z));
+    let yaw = Quat::from_rotation_z(heading + FRAC_PI_2);
+    let attitude = Quat::from_rotation_y(bank) * Quat::from_rotation_x(pitch);
+    tilt * yaw * attitude * gltf_to_map
+}
+
+fn vertex_colour_material(roughness: f32) -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::WHITE,
+        perceptual_roughness: roughness,
+        metallic: 0.0,
+        reflectance: 0.4,
+        ..default()
+    }
+}
+
+/// A vehicle that has burnt: every part of it gets the burnt material once
+/// its glTF scene has spawned.
+#[derive(Component)]
+struct Burnt;
+
+#[derive(Resource)]
+struct BurntMaterial(Handle<StandardMaterial>);
+
+#[allow(clippy::too_many_arguments)]
+pub fn setup(
+    mut commands: Commands,
+    battlefield: Res<Battlefield>,
+    root: Single<Entity, With<MapRoot>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    assets: Res<AssetServer>,
+    capture_target: Option<Res<CaptureTarget>>,
+) {
+    let root = *root;
+    let world = &battlefield.world;
+    let sc = &battlefield.scenario;
+
+    // Ground: the baked albedo and roughness over the terrain mesh.
+    let baked = bake::bake(world, battlefield.texture_size);
+    let ground = materials.add(StandardMaterial {
+        base_color_texture: Some(images.add(convert::albedo_image(&baked))),
+        metallic_roughness_texture: Some(images.add(convert::roughness_image(&baked))),
+        perceptual_roughness: 1.0,
+        metallic: 0.0,
+        reflectance: 0.35,
+        ..default()
+    });
+    let layer_material = |layer: Layer, materials: &mut Assets<StandardMaterial>| match layer {
+        Layer::Terrain => ground.clone(),
+        Layer::Trunks => materials.add(vertex_colour_material(0.9)),
+        Layer::Masonry => materials.add(vertex_colour_material(0.82)),
+        Layer::Water => materials.add(StandardMaterial {
+            base_color: LinearRgba::rgb(0.022, 0.026, 0.021).into(),
+            perceptual_roughness: 0.06,
+            reflectance: 0.5,
+            ..default()
+        }),
+    };
+    for layer in scenery::build(world) {
+        let material = layer_material(layer.layer, &mut materials);
+        for chunk in layer.chunks.iter().filter(|c| !c.is_empty()) {
+            commands.spawn((
+                Mesh3d(meshes.add(convert::mesh(chunk))),
+                MeshMaterial3d(material.clone()),
+                ChildOf(root),
+            ));
+        }
+    }
+
+    let leaves = materials.add(vertex_colour_material(0.8));
+    for chunk in convert::foliage_chunks(&foliage::foliage(world))
+        .iter()
+        .filter(|c| !c.is_empty())
+    {
+        commands.spawn((
+            Mesh3d(meshes.add(convert::mesh(chunk))),
+            MeshMaterial3d(leaves.clone()),
+            // Under the target's 18 degree sun a crown more than a few radii
+            // above the ground casts no umbra, only a penumbra too wide to
+            // see; PCSS still draws it as a detached blob. The darkening at
+            // the foot of hedges and trees comes from SSAO instead.
+            NotShadowCaster,
+            ChildOf(root),
+        ));
+    }
+
+    // Vehicles, and the Typhoon diving on its rocket run.
+    commands.insert_resource(BurntMaterial(materials.add(StandardMaterial {
+        base_color: LinearRgba::rgb(0.03, 0.022, 0.017).into(),
+        perceptual_roughness: 0.95,
+        ..default()
+    })));
+    for d in &sc.deployments {
+        let at = d.pos.extend(world.height.at(d.pos));
+        let rotation = vehicle_rotation(d.heading, world.height.normal(d.pos), 0.0, 0.0);
+        let scene = assets
+            .load(GltfAssetLabel::Scene(0).from_asset(format!("gltf/{}.glb", d.vehicle.asset())));
+        let mut vehicle = commands.spawn((
+            WorldAssetRoot(scene),
+            Transform::from_translation(at).with_rotation(rotation),
+            ChildOf(root),
+        ));
+        if d.condition != Condition::Active {
+            vehicle.insert(Burnt).observe(burn);
+        }
+    }
+    let ty = &sc.tableau.typhoon;
+    let rotation = vehicle_rotation(ty.heading, Vec3::Z, -6f32.to_radians(), 8f32.to_radians());
+    commands.spawn((
+        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset("gltf/typhoon.glb"))),
+        Transform::from_translation(ty.pos).with_rotation(rotation),
+        ChildOf(root),
+    ));
+
+    // Late autumn afternoon behind thin cloud: a low, soft sun from the
+    // south-west and a bright overcast sky.
+    commands.spawn((
+        DirectionalLight {
+            color: Color::srgb(1.0, 0.95, 0.86),
+            illuminance: 1.4 * blender_to_bevy(),
+            shadow_maps_enabled: true,
+            // The target's sun is 18 degrees across, which blurs a tree's
+            // long evening shadow almost away. PCSS widens the penumbra with
+            // distance from the caster; the size is in shadow-map terms, set
+            // by eye against the target.
+            soft_shadow_size: Some(SOFT_SHADOW_SIZE),
+            ..default()
+        },
+        Transform::default().looking_to(sun_direction(), Vec3::Z),
+        CascadeShadowConfigBuilder {
+            num_cascades: 4,
+            first_cascade_far_bound: 520.0,
+            maximum_distance: 1600.0,
+            ..default()
+        }
+        .build(),
+        ChildOf(root),
+    ));
+    // The target's sky is a gradient from (0.30, 0.31, 0.31) at the horizon
+    // to (0.36, 0.39, 0.42) at the zenith. Upward-facing ground sees it
+    // cosine-weighted, which favours the zenith: this is that average.
+    commands.insert_resource(GlobalAmbientLight {
+        color: Color::linear_rgb(0.342, 0.366, 0.387),
+        brightness: 1.6 * blender_to_bevy(),
+        ..default()
+    });
+
+    // The scenario camera, with the target's haze as distance fog.
+    let (position, forward) = camera_pose(sc, world.height.at(sc.camera.focus));
+    commands
+        .spawn((
+            Camera3d::default(),
+            render_target(capture_target.as_deref()),
+            Camera {
+                clear_color: ClearColorConfig::Custom(Color::linear_rgb(0.33, 0.35, 0.37)),
+                ..default()
+            },
+            Projection::Perspective(PerspectiveProjection {
+                fov: sc.camera.fov_y,
+                near: 1.0,
+                far: 5000.0,
+                ..default()
+            }),
+            Transform::from_translation(position).looking_to(forward, Vec3::Z),
+            MapCamera,
+            ChildOf(root),
+        ))
+        .insert((
+            Exposure::BLENDER,
+            Tonemapping::AgX,
+            color_grading(),
+            // Stronger than natural: the target's glows are widened by the haze
+            // scattering their light, which fog cannot do.
+            Bloom {
+                intensity: 0.22,
+                ..Bloom::NATURAL
+            },
+            // Soft shadows are noisy per frame; temporal filtering with TAA
+            // settles them. Both TAA and SSAO need MSAA off.
+            Msaa::Off,
+            TemporalAntiAliasing::default(),
+            ShadowFilteringMethod::Temporal,
+            // The darkening along hedge bases and under crowns.
+            ScreenSpaceAmbientOcclusion {
+                quality_level: ScreenSpaceAmbientOcclusionQualityLevel::High,
+                ..default()
+            },
+            DistanceFog {
+                // Fitted to the target, which is this frame without fog blended
+                // about 30-40% towards sRGB (118, 122, 118): measured by regressing
+                // the target on a fog-free capture, then converted to scene
+                // values through the tone-mapping chart. Not derived from the
+                // haze box's albedo, which the overcast light scales down.
+                color: Color::linear_rgb(0.15, 0.165, 0.16),
+                directional_light_color: Color::NONE,
+                falloff: FogFalloff::Exponential { density: 0.0006 },
+                ..default()
+            },
+        ));
+}
+
+/// Gives every mesh in a burnt vehicle's spawned scene the burnt material.
+fn burn(
+    ready: On<WorldInstanceReady>,
+    burnt: Res<BurntMaterial>,
+    children: Query<&Children>,
+    mut parts: Query<&mut MeshMaterial3d<StandardMaterial>>,
+) {
+    for part in children.iter_descendants(ready.entity) {
+        if let Ok(mut material) = parts.get_mut(part) {
+            material.0 = burnt.0.clone();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sun_shines_down_towards_the_north_east() {
+        let d = sun_direction();
+        assert!(d.x > 0.0 && d.y > 0.0 && d.z < 0.0);
+        assert!((d.z + SUN_ELEVATION.sin()).abs() < 1e-6);
+        assert!((d.length() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn vehicles_face_their_heading_and_stand_up() {
+        // glTF forward is +Z and up is +Y.
+        let r = vehicle_rotation(0.0, Vec3::Z, 0.0, 0.0);
+        assert!(
+            (r * Vec3::Z - Vec3::X).length() < 1e-5,
+            "heading 0 should face east"
+        );
+        assert!(
+            (r * Vec3::Y - Vec3::Z).length() < 1e-5,
+            "model up should be map up"
+        );
+        let north = vehicle_rotation(FRAC_PI_2, Vec3::Z, 0.0, 0.0);
+        assert!(
+            (north * Vec3::Z - Vec3::Y).length() < 1e-5,
+            "heading 90 degrees should face north"
+        );
+    }
+
+    #[test]
+    fn vehicles_tilt_with_the_ground() {
+        let slope = Vec3::new(0.3, 0.0, 1.0).normalize();
+        let r = vehicle_rotation(1.0, slope, 0.0, 0.0);
+        assert!((r * Vec3::Y - slope).length() < 1e-5);
+    }
+}

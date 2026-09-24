@@ -3,8 +3,9 @@
 A WW2 wargame. This repository currently contains the **vehicle graphics
 assets** and the pipeline that builds them, and the start of a battlefield
 demo: a seeded **Normandy world generator** in Rust
-([FDR-002](docs/fdr/FDR-002-world-generator.md)). There is no playable game
-yet.
+([FDR-002](docs/fdr/FDR-002-world-generator.md)) and a live **Bevy scene**
+of it ([FDR-003](docs/fdr/FDR-003-battlefield-scene.md)). There is no
+playable game yet: the scene is static, seen from one camera.
 
 ## Overview
 
@@ -48,7 +49,10 @@ src/                   the Rust crate (Bevy 0.19.1)
   worldgen/            the seeded battlefield generator: terrain, fields,
                        streams, roads, villages, scatter, scenario, ground bake
   scenery/             meshes built from a world, and PLY output
+  demo/                the live Bevy scene, its effects and capture mode
   bin/export_world.rs  writes a world out for an offline renderer
+examples/
+  tonemap_chart.rs     renders a colour chart through the demo's tone mapping
 docs/adr, docs/fdr     decisions and feature records
 ```
 
@@ -135,6 +139,24 @@ and `--level` rotates a drawing of an aircraft sitting tail-down until it is
 level. Reference drawings live in `reference/`, which is not committed:
 several are copyrighted.
 
+### Running the demo
+
+```sh
+cargo run --release                     # seed 1944
+cargo run --release -- --seed 7
+cargo run --release -- --capture out.png [--frames 120]
+```
+
+The demo generates the world in-process and shows the scenario's opening
+moment from the scenario camera. `--capture` waits for every model to load,
+times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
+off-screen, so it works when the window is hidden; frame times are only
+meaningful when the window is visible.
+
+`examples/tonemap_chart.rs` renders `.dream-loop/chart.json` through the
+demo's display transform, for calibrating it against Blender's AgX (see
+FDR-003).
+
 ### Exporting the battlefield
 
 ```sh
@@ -210,9 +232,10 @@ same pixel size makes a Jeep the size of a Sherman.
 ## Status
 
 On branch `demo/battlefield`, unmerged. All six vehicles build and
-validate; 158 Python tests pass. The world generator and scenery meshes are
-built and exported, with 43 Rust tests passing. The live Bevy demo itself is
-not started. Work is tracked in git-bug — see
+validate; 158 Python tests pass. The world generator, scenery meshes and a
+static Bevy scene of the battlefield are built, with 55 Rust tests passing.
+The scene scores 6.5/10 against its Blender target frame; camera control,
+movement and combat are next. Work is tracked in git-bug — see
 [the git-bug workflow](docs/git-bug-workflow.md).
 
 An accuracy pass is **done** for the shapes. The governing rule for it came out of

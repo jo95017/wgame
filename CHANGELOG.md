@@ -4,6 +4,15 @@
 
 ### Added
 
+- **Live battlefield scene in Bevy** (`src/demo`): the generated world with
+  its baked ground, instanced foliage, vehicles, sun, sky, haze and the frozen
+  battle moment (tracers, muzzle flashes, rockets, fire and a smoke pillar),
+  matched to the Blender target frame over five judged rounds. See
+  [FDR-003](docs/fdr/FDR-003-battlefield-scene.md).
+- **`--capture`**, which renders the scene off-screen, times it and saves a
+  screenshot, and `examples/tonemap_chart.rs` for calibrating the tone
+  mapping against Blender.
+
 - **Normandy world generator** (Rust, `src/worldgen`): a seeded 1.5 km map of
   bocage fields and hedgerows, streams, roads, bridges and villages, with
   scattered trees, craters and rubble, an opening scenario and a baked ground
