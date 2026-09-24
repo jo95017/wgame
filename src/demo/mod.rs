@@ -5,9 +5,13 @@
 
 pub mod camera;
 pub mod capture;
+pub mod card;
 pub mod convert;
 pub mod effects;
+pub mod orders;
 pub mod scene;
+pub mod spotting;
+pub mod units;
 
 use crate::worldgen::{self, World, scenario::Scenario};
 use bevy::prelude::*;
@@ -120,10 +124,14 @@ pub fn run(options: Options) -> AppExit {
         Startup,
         (spawn_root, (scene::setup, effects::setup)).chain(),
     )
-    .add_systems(Update, (camera::follow, effects::face_camera).chain());
+    .add_systems(
+        Update,
+        (units::drive, camera::follow, effects::face_camera).chain(),
+    );
     // A capture shows the scenario's own view; nothing may move it.
     if options.capture.is_none() {
-        app.add_systems(Update, camera::steer.before(camera::follow));
+        app.add_systems(Update, camera::steer.before(camera::follow))
+            .add_plugins((orders::plugin, spotting::plugin, card::plugin));
     }
     if let Some(path) = options.capture {
         app.insert_resource(capture::Capture {

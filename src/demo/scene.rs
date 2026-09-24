@@ -8,6 +8,7 @@
 use super::camera::{self, Rig};
 use super::capture::{CaptureTarget, render_target};
 use super::convert;
+use super::units::{Motion, Vehicle};
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::scenery::{self, Layer, foliage};
 use crate::worldgen::bake;
@@ -167,6 +168,12 @@ pub fn setup(
         let mut vehicle = commands.spawn((
             WorldAssetRoot(scene),
             Transform::from_translation(at).with_rotation(rotation),
+            Vehicle {
+                kind: d.vehicle,
+                faction: d.faction,
+                condition: d.condition,
+            },
+            Motion::at_rest(d.pos, d.heading),
             ChildOf(root),
         ));
         if d.condition != Condition::Active {

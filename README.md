@@ -158,7 +158,22 @@ opening moment, seen from the scenario camera.
 | Zoom | | wheel | two-finger scroll, pinch |
 
 The camera eases towards each move, stays above the ground, and keeps its
-focus on the map. `--capture` waits for every model to load,
+focus on the map.
+
+| Action | Input |
+|--------|-------|
+| See what a vehicle is | point at it, or select just one: a card at the bottom left shows its picture, name, side and what it is doing |
+| Select | click a vehicle; Shift-click adds or removes |
+| Deselect | Escape |
+| Move | click the ground: the selection drives there in formation, and a ring briefly marks the point clicked |
+| Add a waypoint | Shift-click the ground: the new leg starts where the current orders end |
+| See where vehicles are going | select them: each moving one shows its route and destination |
+| Spot every vehicle | Tab toggles markers over them: blue British, red German, grey burnt out |
+
+Each vehicle finds its own route: tanks cross fields and, as a last resort,
+hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on
+them. A goal out of reach is approached as closely as the vehicle can get.
+Burning and burnt-out vehicles do not move. `--capture` waits for every model to load,
 times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
 off-screen, so it works when the window is hidden; frame times are only
 meaningful when the window is visible.

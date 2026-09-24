@@ -33,6 +33,18 @@ impl VehicleType {
         }
     }
 
+    /// The vehicle's full name, as the asset registry gives it.
+    pub fn name(self) -> &'static str {
+        match self {
+            VehicleType::Firefly => "Sherman Firefly VC",
+            VehicleType::Jeep => "Willys MB Jeep",
+            VehicleType::Bedford => "Bedford QLD lorry",
+            VehicleType::PanzerIv => "Panzer IV Ausf. H",
+            VehicleType::Sdkfz251 => "Sd.Kfz. 251/1 Ausf. D",
+            VehicleType::Typhoon => "Hawker Typhoon Mk IB",
+        }
+    }
+
     pub fn mobility(self) -> Mobility {
         match self {
             VehicleType::Firefly | VehicleType::PanzerIv => Mobility::Tracked,

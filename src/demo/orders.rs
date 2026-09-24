@@ -1,0 +1,421 @@
+//! Pointing, selecting and ordering vehicles.
+//!
+//! Shift-clicking the ground adds a waypoint after the current orders.
+//! Clicking a vehicle selects it (Shift-click adds
+//! or removes), marking it with a ring; Escape clears the selection.
+//! Clicking the ground sends the selected vehicles there, each along its
+//! own route, spread in a small formation around the point clicked. A ring
+//! briefly marks the point clicked, and each selected vehicle on the move
+//! shows its remaining route and destination.
+//!
+//! Vehicles are picked on screen, as the one nearest the pointer within a
+//! few pixels, which keeps small, distant vehicles easy to hit. The ground
+//! is picked by marching the pointer's ray over the heightfield: no mesh
+//! ray casts against millions of foliage triangles.
+
+use super::units::{Motion, Vehicle};
+use super::{Battlefield, MapCamera, MapRoot};
+use crate::worldgen::NAV_CELL;
+use crate::worldgen::scenario::VehicleType;
+use bevy::light::NotShadowCaster;
+use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
+use std::f32::consts::FRAC_PI_2;
+
+/// How close to a vehicle the pointer must be to pick it, pixels.
+const PICK_RADIUS: f32 = 24.0;
+/// Spacing of a formation across and between its rows, metres.
+const FORMATION_SPACING: f32 = 14.0;
+const FORMATION_ROW: f32 = 16.0;
+const FORMATION_WIDTH: usize = 3;
+
+/// What the pointer is over this frame.
+#[derive(Resource, Default)]
+pub struct Pointer {
+    pub vehicle: Option<Entity>,
+    /// The map point under the pointer.
+    pub ground: Option<Vec3>,
+}
+
+/// A vehicle the player has selected.
+#[derive(Component)]
+pub struct Selected;
+
+/// The ring under a selected vehicle.
+#[derive(Component)]
+struct SelectionRing;
+
+#[derive(Resource)]
+struct RingMaterial(Handle<StandardMaterial>);
+
+/// Points recently clicked as destinations, with seconds since each.
+#[derive(Resource, Default)]
+struct ClickMarks(Vec<(Vec3, f32)>);
+
+/// How long a click mark lasts, seconds.
+const MARK_LIFE: f32 = 1.5;
+const ROUTE_COLOUR: Color = Color::srgba(1.0, 0.85, 0.35, 0.85);
+
+pub fn plugin(app: &mut App) {
+    app.init_resource::<Pointer>()
+        .add_systems(Startup, setup)
+        .init_resource::<ClickMarks>()
+        .add_systems(Update, (point, select_and_order, draw_marks).chain())
+        .add_observer(add_ring)
+        .add_observer(remove_ring);
+}
+
+/// Where a ray from `origin` along `dir` first meets the ground, within
+/// `reach` metres: marched in steps, then refined by bisection.
+pub fn ray_ground(
+    origin: Vec3,
+    dir: Vec3,
+    ground: impl Fn(Vec2) -> f32,
+    reach: f32,
+) -> Option<Vec3> {
+    let dir = dir.normalize_or_zero();
+    if dir == Vec3::ZERO {
+        return None;
+    }
+    let above = |p: Vec3| p.z - ground(p.truncate());
+    let step = 2.0;
+    let mut t0 = 0.0;
+    let mut t = 0.0;
+    while t < reach {
+        t += step;
+        if above(origin + dir * t) <= 0.0 {
+            let mut t1 = t;
+            for _ in 0..16 {
+                let mid = 0.5 * (t0 + t1);
+                if above(origin + dir * mid) > 0.0 {
+                    t0 = mid;
+                } else {
+                    t1 = mid;
+                }
+            }
+            return Some(origin + dir * t1);
+        }
+        t0 = t;
+    }
+    None
+}
+
+/// Destinations for `n` vehicles sent to `goal` while heading along
+/// `facing`: rows of up to three abreast, the first row on the goal and
+/// later rows behind it, ordered from left to right.
+pub fn formation(goal: Vec2, facing: Vec2, n: usize) -> Vec<Vec2> {
+    let forward = facing.normalize_or(Vec2::X);
+    let right = Vec2::new(forward.y, -forward.x);
+    (0..n)
+        .map(|k| {
+            let (row, col) = (k / FORMATION_WIDTH, k % FORMATION_WIDTH);
+            let in_row = (n - row * FORMATION_WIDTH).min(FORMATION_WIDTH);
+            let across = (col as f32 - (in_row as f32 - 1.0) / 2.0) * FORMATION_SPACING;
+            goal + right * across - forward * row as f32 * FORMATION_ROW
+        })
+        .collect()
+}
+
+fn ring_radius(kind: VehicleType) -> f32 {
+    match kind {
+        VehicleType::Jeep => 3.2,
+        VehicleType::Sdkfz251 | VehicleType::Bedford => 4.4,
+        VehicleType::Firefly | VehicleType::PanzerIv => 5.2,
+        VehicleType::Typhoon => 8.0,
+    }
+}
+
+fn setup(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>) {
+    commands.insert_resource(RingMaterial(materials.add(StandardMaterial {
+        base_color: Color::BLACK,
+        emissive: LinearRgba::rgb(1.0, 0.85, 0.35) * 300.0,
+        ..default()
+    })));
+}
+
+/// Works out what is under the pointer.
+fn point(
+    mut pointer: ResMut<Pointer>,
+    battlefield: Res<Battlefield>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    camera: Single<(&Camera, &GlobalTransform), With<MapCamera>>,
+    root: Single<&GlobalTransform, With<MapRoot>>,
+    vehicles: Query<(Entity, &GlobalTransform), With<Vehicle>>,
+) {
+    *pointer = Pointer::default();
+    let Some(cursor) = window.cursor_position() else {
+        return;
+    };
+    let (camera, eye) = *camera;
+    pointer.vehicle = vehicles
+        .iter()
+        .filter_map(|(e, at)| {
+            // Aim a little above the hull's base, at its middle.
+            let centre = at.translation() + Vec3::Y * 1.2;
+            let on_screen = camera.world_to_viewport(eye, centre).ok()?;
+            let d = on_screen.distance(cursor);
+            (d <= PICK_RADIUS).then_some((d, e))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, e)| e);
+    if let Ok(ray) = camera.viewport_to_world(eye, cursor) {
+        let to_map = root.affine().inverse();
+        let origin = to_map.transform_point3(ray.origin);
+        let dir = to_map.transform_vector3(*ray.direction);
+        pointer.ground = ray_ground(origin, dir, |p| battlefield.world.height.at(p), 5000.0);
+    }
+}
+
+/// Clicks select vehicles or send the selection to the ground clicked.
+#[allow(clippy::too_many_arguments)]
+fn select_and_order(
+    mut commands: Commands,
+    pointer: Res<Pointer>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    battlefield: Res<Battlefield>,
+    vehicles: Query<&Vehicle>,
+    selected: Query<Entity, With<Selected>>,
+    mut movers: Query<(&Vehicle, &mut Motion), With<Selected>>,
+    mut marks: ResMut<ClickMarks>,
+) {
+    if keys.just_pressed(KeyCode::Escape) {
+        for e in &selected {
+            commands.entity(e).remove::<Selected>();
+        }
+    }
+    // Option + pointer movement turns the camera; no clicks then.
+    let option = keys.pressed(KeyCode::AltLeft) || keys.pressed(KeyCode::AltRight);
+    if !buttons.just_pressed(MouseButton::Left) || option {
+        return;
+    }
+    let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
+
+    if let Some(hit) = pointer.vehicle
+        && vehicles.contains(hit)
+    {
+        if shift {
+            if selected.contains(hit) {
+                commands.entity(hit).remove::<Selected>();
+            } else {
+                commands.entity(hit).insert(Selected);
+            }
+        } else {
+            for e in selected.iter().filter(|&e| e != hit) {
+                commands.entity(e).remove::<Selected>();
+            }
+            commands.entity(hit).insert(Selected);
+        }
+        return;
+    }
+
+    let Some(goal) = pointer.ground.map(|g| g.truncate()) else {
+        return;
+    };
+    let mut group: Vec<_> = movers.iter_mut().filter(|(v, _)| v.can_move()).collect();
+    if group.is_empty() {
+        return;
+    }
+    if let Some(clicked) = pointer.ground {
+        marks.0.push((clicked, 0.0));
+    }
+    // Shift-clicking the ground queues a leg after the current orders.
+    let queue = shift;
+    let from = |m: &Motion| if queue { m.orders_end() } else { m.pos };
+    let centroid = group.iter().map(|(_, m)| from(m)).sum::<Vec2>() / group.len() as f32;
+    let facing = goal - centroid;
+    let right = Vec2::new(facing.y, -facing.x);
+    // Left-most vehicle to left-most slot, so routes do not cross.
+    group.sort_by(|a, b| {
+        (from(&a.1) - centroid)
+            .dot(right)
+            .total_cmp(&(from(&b.1) - centroid).dot(right))
+    });
+    let slots = formation(goal, facing, group.len());
+    let world = &battlefield.world;
+    for ((vehicle, motion), slot) in group.iter_mut().zip(slots) {
+        let start = from(motion);
+        match world
+            .nav
+            .find_path(start, slot, vehicle.kind.mobility(), &|_| 0.0)
+        {
+            Some(mut path) => {
+                // The first waypoint is the cell the leg starts in.
+                if path.len() > 1 && path[0].distance(start) < NAV_CELL * 1.5 {
+                    path.remove(0);
+                }
+                motion.order(path, queue);
+            }
+            None => warn!("no route for {:?} to {slot}", vehicle.kind),
+        }
+    }
+}
+
+/// Samples the ground along a route every few metres, just above it, so the
+/// line drawn along it follows the lie of the land.
+pub fn route_line(start: Vec2, path: &[Vec2], ground: impl Fn(Vec2) -> f32) -> Vec<Vec3> {
+    const SPACING: f32 = 6.0;
+    const LIFT: f32 = 1.0;
+    let mut out = vec![start.extend(ground(start) + LIFT)];
+    let mut from = start;
+    for &to in path {
+        let pieces = (from.distance(to) / SPACING).ceil().max(1.0) as usize;
+        for k in 1..=pieces {
+            let p = from.lerp(to, k as f32 / pieces as f32);
+            out.push(p.extend(ground(p) + LIFT));
+        }
+        from = to;
+    }
+    out
+}
+
+/// Draws the fading rings where destinations were clicked, and the routes
+/// and destinations of the selected vehicles.
+fn draw_marks(
+    mut gizmos: Gizmos,
+    time: Res<Time>,
+    battlefield: Res<Battlefield>,
+    root: Single<&GlobalTransform, With<MapRoot>>,
+    mut marks: ResMut<ClickMarks>,
+    routes: Query<&Motion, With<Selected>>,
+) {
+    let to_world = root.affine();
+    let flat = root.compute_transform().rotation;
+    let ground = |p: Vec2| battlefield.world.height.at(p);
+    let ring = |gizmos: &mut Gizmos, at: Vec3, radius: f32, colour: Color| {
+        let centre = to_world.transform_point3(at + Vec3::Z * 0.6);
+        gizmos
+            .circle(Isometry3d::new(centre, flat), radius, colour)
+            .resolution(48);
+    };
+
+    for (at, age) in &mut marks.0 {
+        *age += time.delta_secs();
+        let t = (*age / MARK_LIFE).min(1.0);
+        ring(
+            &mut gizmos,
+            *at,
+            2.0 + 8.0 * t,
+            ROUTE_COLOUR.with_alpha(1.0 - t),
+        );
+    }
+    marks.0.retain(|(_, age)| *age < MARK_LIFE);
+
+    for motion in &routes {
+        let Some(&end) = motion.path.last() else {
+            continue;
+        };
+        let line = route_line(motion.pos, &motion.path, ground);
+        gizmos.linestrip(
+            line.into_iter().map(|p| to_world.transform_point3(p)),
+            ROUTE_COLOUR,
+        );
+        // A small ring at each waypoint, a double ring at the destination.
+        for &leg in motion.legs.iter().filter(|&&leg| leg != end) {
+            ring(&mut gizmos, leg.extend(ground(leg)), 1.6, ROUTE_COLOUR);
+        }
+        let at = end.extend(ground(end));
+        ring(&mut gizmos, at, 2.5, ROUTE_COLOUR);
+        ring(&mut gizmos, at, 1.2, ROUTE_COLOUR);
+    }
+}
+
+fn add_ring(
+    add: On<Add, Selected>,
+    mut commands: Commands,
+    vehicles: Query<&Vehicle>,
+    material: Res<RingMaterial>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let Ok(v) = vehicles.get(add.entity) else {
+        return;
+    };
+    let r = ring_radius(v.kind);
+    commands.spawn((
+        SelectionRing,
+        Mesh3d(meshes.add(Annulus::new(r - 0.35, r))),
+        MeshMaterial3d(material.0.clone()),
+        // The vehicle's own frame is glTF's, +Y up: lay the ring flat on
+        // the ground just above it.
+        Transform::from_xyz(0.0, 0.25, 0.0).with_rotation(Quat::from_rotation_x(-FRAC_PI_2)),
+        NotShadowCaster,
+        ChildOf(add.entity),
+    ));
+}
+
+fn remove_ring(
+    remove: On<Remove, Selected>,
+    mut commands: Commands,
+    children: Query<&Children>,
+    rings: Query<(), With<SelectionRing>>,
+) {
+    for child in children.iter_descendants(remove.entity) {
+        if rings.contains(child) {
+            commands.entity(child).despawn();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ray_meets_the_ground_where_it_crosses() {
+        let hill = |p: Vec2| if p.x > 50.0 { 20.0 } else { 0.0 };
+        let hit = ray_ground(
+            Vec3::new(0.0, 0.0, 100.0),
+            Vec3::new(1.0, 0.0, -1.0),
+            hill,
+            1000.0,
+        )
+        .unwrap();
+        assert!(
+            (hit.z - 20.0).abs() < 0.1 && (hit.x - 80.0).abs() < 0.1,
+            "hit at {hit:?}"
+        );
+        assert!(
+            ray_ground(Vec3::new(0.0, 0.0, 100.0), Vec3::Z, hill, 1000.0).is_none(),
+            "looking up"
+        );
+    }
+
+    #[test]
+    fn a_formation_spreads_its_vehicles_and_keeps_the_front_row_on_the_goal() {
+        let slots = formation(Vec2::new(100.0, 0.0), Vec2::X, 5);
+        assert_eq!(slots.len(), 5);
+        for (i, a) in slots.iter().enumerate() {
+            for b in &slots[i + 1..] {
+                assert!(
+                    a.distance(*b) >= FORMATION_SPACING - 1e-3,
+                    "{a} and {b} too close"
+                );
+            }
+        }
+        assert!(
+            slots[..3].iter().all(|s| (s.x - 100.0).abs() < 1e-3),
+            "first row on the goal"
+        );
+        assert!(slots[3..].iter().all(|s| s.x < 100.0), "second row behind");
+        assert_eq!(formation(Vec2::ZERO, Vec2::X, 1), vec![Vec2::ZERO]);
+    }
+
+    #[test]
+    fn a_route_line_hugs_the_ground_and_ends_at_the_destination() {
+        let slope = |p: Vec2| p.x * 0.1;
+        let line = route_line(
+            Vec2::ZERO,
+            &[Vec2::new(30.0, 0.0), Vec2::new(30.0, 30.0)],
+            slope,
+        );
+        assert_eq!(line.first().unwrap().truncate(), Vec2::ZERO);
+        assert_eq!(line.last().unwrap().truncate(), Vec2::new(30.0, 30.0));
+        for p in &line {
+            assert!((p.z - slope(p.truncate()) - 1.0).abs() < 1e-4);
+        }
+        assert!(
+            line.windows(2)
+                .all(|w| w[0].truncate().distance(w[1].truncate()) <= 6.0 + 1e-3)
+        );
+    }
+}

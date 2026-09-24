@@ -173,6 +173,9 @@ impl NavGrid {
     /// A* from `from` to `to` for a vehicle of mobility `m`. `extra(p)` adds
     /// a per-metre penalty at a point — used to steer round the enemy. The
     /// path is returned as waypoints, straightened where the ground allows.
+    /// If `to` cannot be reached, for instance inside a hedged field with no
+    /// gate for a wheeled vehicle, the path goes as close to it as it can;
+    /// `None` only if the vehicle cannot move at all.
     pub fn find_path(
         &self,
         from: Vec2,
@@ -204,10 +207,16 @@ impl NavGrid {
         });
         let mut expanded = 0;
         let mut found = false;
+        // The reached cell nearest the goal, in case the goal is out of reach.
+        let mut closest = (h(si, sj), s);
         while let Some(Node { idx: cur, .. }) = open.pop() {
             if cur == g {
                 found = true;
                 break;
+            }
+            let here_h = h((cur as usize) % n, (cur as usize) / n);
+            if here_h < closest.0 {
+                closest = (here_h, cur);
             }
             expanded += 1;
             if expanded > SEARCH_BUDGET {
@@ -258,11 +267,12 @@ impl NavGrid {
                 }
             }
         }
-        if !found {
+        let end = if found { g } else { closest.1 };
+        if end == s {
             return None;
         }
-        let mut cells = vec![g];
-        let mut cur = g;
+        let mut cells = vec![end];
+        let mut cur = end;
         while cur != s {
             cur = came_from[cur as usize];
             cells.push(cur);
@@ -272,7 +282,8 @@ impl NavGrid {
             .iter()
             .map(|&c| self.centre(c as usize % n, c as usize / n))
             .collect();
-        Some(self.straighten(&pts, m, to, extra))
+        let exact = if found { to } else { pts[pts.len() - 1] };
+        Some(self.straighten(&pts, m, exact, extra))
     }
 
     /// Per-metre cost of standing at `p`, penalty included; `None` if impassable.
@@ -479,5 +490,30 @@ mod tests {
             Vec3::new(110.0, 60.0, 2.5),
             &hill
         ));
+    }
+
+    #[test]
+    fn an_unreachable_goal_is_approached_as_closely_as_possible() {
+        // A hedged pen with no gate in the middle of open ground.
+        let grid = NavGrid::build(40, 3.0, Vec2::ZERO, |p| {
+            let (i, j) = ((p.x / 3.0) as i32, (p.y / 3.0) as i32);
+            let on_ring = (i == 25 || i == 35) && (25..=35).contains(&j)
+                || (j == 25 || j == 35) && (25..=35).contains(&i);
+            if on_ring { Ground::Hedge } else { Ground::Open }
+        });
+        let goal = Vec2::new(90.0, 90.0);
+        let path = grid
+            .find_path(Vec2::new(10.0, 10.0), goal, Mobility::Wheeled, &|_| 0.0)
+            .expect("gets as close as it can");
+        let end = *path.last().unwrap();
+        assert!(
+            end.distance(goal) < 20.0,
+            "stopped at {end}, far from the pen"
+        );
+        let inside_pen = (78.0..105.0).contains(&end.x) && (78.0..105.0).contains(&end.y);
+        assert!(
+            !inside_pen && grid.passable(end, Mobility::Wheeled),
+            "ended at {end}"
+        );
     }
 }
