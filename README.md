@@ -176,6 +176,8 @@ focus on the map.
 | Pause | Space or P |
 | Game speed | `[` and `]` halve and double it, from x0.25 to x8 |
 | Follow the Typhoon | T toggles keeping the camera on its strikes |
+| Jump the camera | click or drag on the minimap at the top right |
+| See all the controls | ? or F1 |
 
 Each vehicle finds its own route: tanks cross fields and, as a last resort,
 hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on

@@ -17,6 +17,7 @@
 //! ray casts against millions of foliage triangles.
 
 use super::combat::{Gun, danger, threatens, weapon};
+use super::minimap::BlocksPointer;
 use super::news::News;
 use super::units::{Motion, Vehicle};
 use super::{Battlefield, MapCamera, MapRoot};
@@ -24,6 +25,7 @@ use crate::worldgen::NAV_CELL;
 use crate::worldgen::scenario::{Condition, VehicleType};
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
+use bevy::ui::RelativeCursorPosition;
 use bevy::window::PrimaryWindow;
 use std::f32::consts::FRAC_PI_2;
 
@@ -188,6 +190,7 @@ fn select_and_order(
     mut guns: Query<&mut Gun, With<Selected>>,
     mut marks: ResMut<ClickMarks>,
     mut news: MessageWriter<News>,
+    panels: Query<&RelativeCursorPosition, With<BlocksPointer>>,
 ) {
     if keys.just_pressed(KeyCode::Escape) {
         for e in &selected {
@@ -209,7 +212,9 @@ fn select_and_order(
     }
     // Option + pointer movement turns the camera; no clicks then.
     let option = keys.pressed(KeyCode::AltLeft) || keys.pressed(KeyCode::AltRight);
-    if !buttons.just_pressed(MouseButton::Left) || option {
+    // Nor clicks on an interface panel such as the minimap.
+    let on_panel = panels.iter().any(|p| p.cursor_over());
+    if !buttons.just_pressed(MouseButton::Left) || option || on_panel {
         return;
     }
     let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);

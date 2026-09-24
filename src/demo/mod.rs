@@ -11,6 +11,8 @@ pub mod clock;
 pub mod combat;
 pub mod convert;
 pub mod effects;
+pub mod help;
+pub mod minimap;
 pub mod news;
 pub mod objective;
 pub mod orders;
@@ -231,6 +233,7 @@ pub fn run(options: Options) -> AppExit {
             reinforce::plugin,
             news::plugin,
             objective::plugin,
+            minimap::plugin,
         ))
         .add_systems(Update, scene::char_burnt);
     }
@@ -243,6 +246,7 @@ pub fn run(options: Options) -> AppExit {
                 spotting::plugin,
                 card::plugin,
                 clock::plugin,
+                help::plugin,
             ))
             .add_systems(Update, air::toggle_follow);
     }

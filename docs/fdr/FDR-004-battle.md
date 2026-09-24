@@ -40,8 +40,10 @@ historical data.
   take it by holding it uncontested for 45 s; the Germans move up to meet
   British vehicles near it and bring strays home. A panel and a ring on the
   ground show its state. Taking it is announced; play continues.
-- **Interface**: the vehicle card, Tab spotting markers, a news feed, and
-  game speed (Space/P pause, `[` `]` speed).
+- **Interface**: the vehicle card, Tab spotting markers, a news feed,
+  game speed (Space/P pause, `[` `]` speed), a minimap (north up, click to
+  jump; interface panels that take the pointer block orders beneath them)
+  and a controls panel (`?` or F1).
 - **Captures**: `--live [--after S] [--speed X] [--follow-air]` and
   `--view X,Y,D` capture a running battle, so new visuals can be checked
   without a person watching.
