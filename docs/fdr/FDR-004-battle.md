@@ -25,6 +25,8 @@ historical data.
   limits, turning circles for wheeled vehicles, slowing for tight turns and
   soft ground, braking to stop. Routes avoid enemy guns that could destroy
   the vehicle. An unreachable goal is approached as closely as possible.
+  Vehicles queue behind slower ones going the same way and are pushed
+  apart when they overlap; wrecks do not move.
 - **Fighting** (`demo/combat.rs`): armed vehicles fire at the nearest
   enemy they can see and reach once reloaded, an engage order first. Hit
   chance falls with range and movement; kill chance depends on the face
@@ -72,7 +74,15 @@ marching the pointer's ray over the heightfield.
 **Rationale:** The foliage is ~6M triangles; mesh ray casts would be
 costly, and small distant vehicles are easier to hit on screen.
 
-### 5. Camera and interface on real time
+### 5. Queue behind movers, slide round the halted
+
+**Decision:** A vehicle slows behind another only if that one is moving
+the same way; halted vehicles and wrecks are obstacles that separation
+pushes it round.
+**Rationale:** Yielding to anything ahead deadlocks two vehicles meeting
+head-on, and strands a column behind a wreck on the road.
+
+### 6. Camera and interface on real time
 
 **Decision:** The camera, card and news run on real time; the battle on
 virtual time.
@@ -80,11 +90,10 @@ virtual time.
 
 ## Known gaps
 
-- Vehicles pass through one another; there is no collision avoidance.
 - Germans do not manoeuvre except their reinforcements driving up.
 - Road speeds are recalled, not checked against sources.
 - There is no objective or end to the battle.
 
 ## Future Work
 
-- Collision avoidance, German behaviour, an objective.
+- German behaviour, an objective.

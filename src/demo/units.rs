@@ -7,6 +7,7 @@
 
 use super::Battlefield;
 use super::scene::vehicle_rotation;
+use crate::worldgen::nav::Mobility;
 use crate::worldgen::scenario::{Condition, Faction, VehicleType};
 use bevy::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -219,7 +220,62 @@ pub fn step(m: &mut Motion, h: &Handling, ground_factor: f32, dt: f32) {
     m.pos += Vec2::from_angle(m.heading) * m.speed * dt;
 }
 
-/// Drives every vehicle and sits it on the ground.
+/// Half a vehicle's length, roughly: the circle it keeps clear of others.
+pub fn radius(kind: VehicleType) -> f32 {
+    match kind {
+        VehicleType::Jeep => 2.2,
+        VehicleType::Bedford | VehicleType::Sdkfz251 => 3.0,
+        VehicleType::Firefly | VehicleType::PanzerIv => 3.6,
+        VehicleType::Typhoon => 6.0,
+    }
+}
+
+/// How two overlapping vehicles are pushed apart: `(push on a, push on
+/// b)`. Each gives way in proportion to its weight (0 never moves), and
+/// together they clear the overlap exactly.
+pub fn overlap_push(a: Vec2, b: Vec2, ra: f32, rb: f32, wa: f32, wb: f32) -> (Vec2, Vec2) {
+    let gap = b - a;
+    let overlap = ra + rb - gap.length();
+    if overlap <= 0.0 || wa + wb <= 0.0 {
+        return (Vec2::ZERO, Vec2::ZERO);
+    }
+    // Coincident vehicles are parted along an arbitrary but fixed line.
+    let apart = gap.normalize_or(Vec2::X);
+    let share = overlap / (wa + wb);
+    (-apart * share * wa, apart * share * wb)
+}
+
+/// The fastest a vehicle may go without running into the back of another
+/// driving the same way on its course within a few lengths: that one's
+/// speed, or none if the way is clear. `others` are `(position, radius,
+/// speed, heading)`. Halted vehicles, and ones coming the other way, are
+/// not queued behind, or two meeting head-on would wait for each other
+/// for ever; separation slides a vehicle round them instead.
+pub fn yield_speed(
+    pos: Vec2,
+    heading: f32,
+    r: f32,
+    others: &[(Vec2, f32, f32, f32)],
+) -> Option<f32> {
+    let ahead = Vec2::from_angle(heading);
+    others
+        .iter()
+        .filter(|(p, rb, speed, their_heading)| {
+            let d = *p - pos;
+            let along = d.dot(ahead);
+            let same_way = Vec2::from_angle(*their_heading).dot(ahead) > 0.5;
+            *speed > 0.5
+                && same_way
+                && along > 0.0
+                && along < 3.0 * (r + rb)
+                && d.perp_dot(ahead).abs() < r + rb
+        })
+        .map(|(_, _, speed, _)| *speed)
+        .reduce(f32::min)
+}
+
+/// Drives every vehicle, keeps them from running into or through each
+/// other, and sits them on the ground.
 pub fn drive(
     time: Res<Time>,
     battlefield: Res<Battlefield>,
@@ -227,15 +283,69 @@ pub fn drive(
 ) {
     let world = &battlefield.world;
     let dt = time.delta_secs();
-    for (vehicle, mut motion, mut transform) in &mut vehicles {
+    // Where everyone is at the start of the frame.
+    let before: Vec<(Vec2, f32, f32, f32)> = vehicles
+        .iter()
+        .map(|(v, m, _)| (m.pos, radius(v.kind), m.speed, m.heading))
+        .collect();
+
+    for (k, (vehicle, mut motion, _)) in vehicles.iter_mut().enumerate() {
         if motion.path.is_empty() && motion.speed == 0.0 {
             continue;
         }
-        let ground = vehicle
+        let r = radius(vehicle.kind);
+        let others: Vec<(Vec2, f32, f32, f32)> = before
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != k)
+            .map(|(_, o)| *o)
+            .collect();
+        let road_speed = handling(vehicle.kind).road_speed.max(0.1);
+        let mut ground = vehicle
             .kind
             .mobility()
             .speed_factor(world.nav.at(motion.pos));
+        // Queue behind a slower vehicle ahead rather than drive into it.
+        if let Some(cap) = yield_speed(motion.pos, motion.heading, r, &others) {
+            ground = ground.min(cap / road_speed);
+        }
         step(&mut motion, &handling(vehicle.kind), ground, dt);
+    }
+
+    // Part any vehicles still overlapping: the moving give way more than
+    // the halted, and wrecks do not move at all.
+    let mut pos: Vec<Vec2> = vehicles.iter().map(|(_, m, _)| m.pos).collect();
+    let info: Vec<(f32, f32, Mobility)> = vehicles
+        .iter()
+        .map(|(v, m, _)| {
+            let weight = match v.condition {
+                Condition::Active if m.speed > 0.1 || !m.path.is_empty() => 1.0,
+                Condition::Active => 0.3,
+                _ => 0.0,
+            };
+            (radius(v.kind), weight, v.kind.mobility())
+        })
+        .collect();
+    for a in 0..pos.len() {
+        for b in a + 1..pos.len() {
+            let (push_a, push_b) =
+                overlap_push(pos[a], pos[b], info[a].0, info[b].0, info[a].1, info[b].1);
+            // Only onto ground the vehicle could drive on.
+            if push_a != Vec2::ZERO && world.nav.passable(pos[a] + push_a, info[a].2) {
+                pos[a] += push_a;
+            }
+            if push_b != Vec2::ZERO && world.nav.passable(pos[b] + push_b, info[b].2) {
+                pos[b] += push_b;
+            }
+        }
+    }
+
+    for (k, (_, mut motion, mut transform)) in vehicles.iter_mut().enumerate() {
+        let moved = motion.pos != before[k].0 || pos[k] != motion.pos;
+        if !moved {
+            continue;
+        }
+        motion.pos = pos[k];
         transform.translation = motion.pos.extend(world.height.at(motion.pos));
         transform.rotation =
             vehicle_rotation(motion.heading, world.height.normal(motion.pos), 0.0, 0.0);
@@ -384,5 +494,37 @@ mod tests {
         m.order(vec![first], true);
         m.order(vec![Vec2::ZERO], false);
         assert_eq!(m.legs, vec![Vec2::ZERO]);
+    }
+
+    #[test]
+    fn overlapping_vehicles_are_parted_by_their_weights() {
+        let (a, b) = (Vec2::ZERO, Vec2::new(4.0, 0.0));
+        let (pa, pb) = overlap_push(a, b, 3.0, 3.0, 1.0, 1.0);
+        assert_eq!((pa, pb), (Vec2::new(-1.0, 0.0), Vec2::new(1.0, 0.0)));
+        // A wreck does not move; the other takes the whole overlap.
+        let (pa, pb) = overlap_push(a, b, 3.0, 3.0, 1.0, 0.0);
+        assert_eq!((pa, pb), (Vec2::new(-2.0, 0.0), Vec2::ZERO));
+        assert_eq!(
+            overlap_push(a, Vec2::new(10.0, 0.0), 3.0, 3.0, 1.0, 1.0),
+            (Vec2::ZERO, Vec2::ZERO)
+        );
+    }
+
+    #[test]
+    fn a_vehicle_yields_only_to_one_ahead_on_its_course() {
+        let slow_ahead = [(Vec2::new(10.0, 0.5), 3.0, 2.0, 0.1)];
+        assert_eq!(yield_speed(Vec2::ZERO, 0.0, 3.0, &slow_ahead), Some(2.0));
+        let behind = [(Vec2::new(-10.0, 0.0), 3.0, 2.0, 0.0)];
+        assert_eq!(yield_speed(Vec2::ZERO, 0.0, 3.0, &behind), None);
+        let off_to_the_side = [(Vec2::new(10.0, 12.0), 3.0, 2.0, 0.0)];
+        assert_eq!(yield_speed(Vec2::ZERO, 0.0, 3.0, &off_to_the_side), None);
+    }
+
+    #[test]
+    fn nobody_waits_for_ever_behind_a_halted_vehicle_or_one_coming_the_other_way() {
+        let halted = [(Vec2::new(10.0, 0.0), 3.0, 0.0, 0.0)];
+        assert_eq!(yield_speed(Vec2::ZERO, 0.0, 3.0, &halted), None);
+        let head_on = [(Vec2::new(10.0, 0.0), 3.0, 4.0, std::f32::consts::PI)];
+        assert_eq!(yield_speed(Vec2::ZERO, 0.0, 3.0, &head_on), None);
     }
 }
