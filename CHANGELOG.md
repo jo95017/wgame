@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-09-24
+
+### Added
+
+- **Normandy world generator** (Rust, `src/worldgen`): a seeded 1.5 km map of
+  bocage fields and hedgerows, streams, roads, bridges and villages, with
+  scattered trees, craters and rubble, an opening scenario and a baked ground
+  texture. See [FDR-002](docs/fdr/FDR-002-world-generator.md).
+- **Scenery meshes** (`src/scenery`) built from a world, and
+  **`export_world`**, which writes a world as JSON, PLY, textures and a
+  foliage instance table for an offline renderer. Foliage is eight crown
+  prototypes placed ~79k times: 3.5 MB, where a merged mesh was 167 MB and
+  6.3M triangles.
+
 ## 2026-09-23, evening
 
 ### Added

@@ -1,7 +1,10 @@
 # wgame
 
 A WW2 wargame. This repository currently contains the **vehicle graphics
-assets** and the pipeline that builds them. There is no game code yet.
+assets** and the pipeline that builds them, and the start of a battlefield
+demo: a seeded **Normandy world generator** in Rust
+([FDR-002](docs/fdr/FDR-002-world-generator.md)). There is no playable game
+yet.
 
 ## Overview
 
@@ -41,6 +44,11 @@ tools/
   view_model.py        opens a built .glb in Blender's GUI to inspect it
   overlay_reference.py lays a model's silhouette over a reference drawing
 tests/                 validation, run without Blender
+src/                   the Rust crate (Bevy 0.19.1)
+  worldgen/            the seeded battlefield generator: terrain, fields,
+                       streams, roads, villages, scatter, scenario, ground bake
+  scenery/             meshes built from a world, and PLY output
+  bin/export_world.rs  writes a world out for an offline renderer
 docs/adr, docs/fdr     decisions and feature records
 ```
 
@@ -48,6 +56,8 @@ docs/adr, docs/fdr     decisions and feature records
 
 Requires **Blender 5.x** on `PATH` (developed against 5.2.2 LTS). Cycles will
 use a Metal GPU if one is available and fall back to CPU with a printed notice.
+
+The Rust crate needs stable Rust 1.88 or later (edition 2024).
 
 The tests do not need Blender:
 
@@ -125,10 +135,29 @@ and `--level` rotates a drawing of an aircraft sitting tail-down until it is
 level. Reference drawings live in `reference/`, which is not committed:
 several are copyrighted.
 
+### Exporting the battlefield
+
+```sh
+cargo run --release --bin export_world -- <out-dir> [seed] [texture-size]
+```
+
+Writes the world for seed `seed` (default 1944) in map coordinates (x east,
+y north, z up, metres): `layout.json` with everything placed on the map,
+`heights.bin`, the baked ground textures `albedo.png` and `rough.png`
+(`texture-size` squared, default 4096), one PLY per scenery layer, and the
+foliage as instances — eight `foliage_proto_<n>.ply` crowns placed by
+`foliage.bin`, whose record layout is given in `layout.json`. The same seed
+always gives byte-identical output.
+
+When rendering the export in Blender, instance the foliage and use CPU Cycles
+with a fixed thread count. A Metal render of a heavy scene has starved the
+window server and hung the desktop.
+
 ### Tests
 
 ```sh
 .venv/bin/python -m pytest tests/ -q
+cargo test --release
 ```
 
 These run against the committed build products, so they need the assets to have
@@ -180,8 +209,10 @@ same pixel size makes a Jeep the size of a Sherman.
 
 ## Status
 
-On branch `graphics/vehicle-assets`, unmerged. All six vehicles build and
-validate; 158 tests pass. Work is tracked in git-bug — see
+On branch `demo/battlefield`, unmerged. All six vehicles build and
+validate; 158 Python tests pass. The world generator and scenery meshes are
+built and exported, with 43 Rust tests passing. The live Bevy demo itself is
+not started. Work is tracked in git-bug — see
 [the git-bug workflow](docs/git-bug-workflow.md).
 
 An accuracy pass is **done** for the shapes. The governing rule for it came out of

@@ -6,3 +6,4 @@ these are living documents: rewritten in place as a feature changes.
 | # | Feature | Status | Last reviewed |
 |---|---------|--------|---------------|
 | [FDR-001](FDR-001-vehicle-asset-set.md) | WW2 vehicle asset set | Active | 2026-09-22 |
+| [FDR-002](FDR-002-world-generator.md) | Normandy world generator | Active | 2026-09-24 |

@@ -26,3 +26,9 @@ assets/previews/
 # Reference drawings, measured against by hand. Licences vary and several
 # are not free, so they stay local.
 reference/
+
+# dream-loop working files (targets, captures, probe harness)
+.dream-loop/
+
+# Rust build output
+/target/

@@ -4,3 +4,7 @@ dist/
 build/
 .venv/
 venv/
+target/
+.dream-loop/
+assets/previews/
+reference/
