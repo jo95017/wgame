@@ -1,9 +1,11 @@
 //! Tab shows where every vehicle is: a marker above each, in its side's
 //! colour, drawn over everything and the same size on screen at any range.
+//! The Typhoon, when over the battlefield, gets a hollow ring.
 //! The haze and the scale of the map make the vehicles themselves hard to
 //! pick out.
 
 use super::MapCamera;
+use super::scene::TyphoonModel;
 use super::units::Vehicle;
 use crate::worldgen::scenario::{Condition, Faction};
 use bevy::prelude::*;
@@ -61,6 +63,7 @@ fn draw(
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&GlobalTransform, &Projection), With<MapCamera>>,
     vehicles: Query<(&Vehicle, &GlobalTransform)>,
+    aircraft: Query<(&GlobalTransform, &Visibility), With<TyphoonModel>>,
 ) {
     if !showing.0 {
         return;
@@ -85,6 +88,22 @@ fn draw(
         for k in 1..=4 {
             gizmos.circle(head, HEAD * scale * k as f32 / 4.0, colour);
         }
+    }
+    // Aircraft: a hollow ring, no stem, so they read apart from the ground.
+    for (at, visibility) in &aircraft {
+        if *visibility == Visibility::Hidden {
+            continue;
+        }
+        let centre = at.translation();
+        let scale = metres_per_pixel(
+            centre.distance(eye.translation()),
+            perspective.fov,
+            window.height(),
+        );
+        let ring = Isometry3d::new(centre, facing);
+        let british = Color::srgb(0.35, 0.75, 1.0);
+        gizmos.circle(ring, HEAD * 1.4 * scale, british);
+        gizmos.circle(ring, HEAD * 1.1 * scale, british);
     }
 }
 

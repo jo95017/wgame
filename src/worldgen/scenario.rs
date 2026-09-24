@@ -202,6 +202,25 @@ fn on_road(
         .unwrap_or((centre, facing.to_angle()))
 }
 
+impl Scenario {
+    /// The centre of a side's opening deployment.
+    pub fn centroid(&self, faction: Faction) -> Vec2 {
+        let side: Vec<Vec2> = self
+            .deployments
+            .iter()
+            .filter(|d| d.faction == faction)
+            .map(|d| d.pos)
+            .collect();
+        side.iter().sum::<Vec2>() / side.len().max(1) as f32
+    }
+
+    /// Unit vector from the German side towards the British: the way to
+    /// the British rear.
+    pub fn british_rear(&self) -> Vec2 {
+        (self.centroid(Faction::British) - self.centroid(Faction::German)).normalize_or(Vec2::NEG_Y)
+    }
+}
+
 pub fn generate(w: &World, seed: u64) -> Scenario {
     let mut rng = Rng::new(seed ^ 0x5CE9_A410);
     let held = w

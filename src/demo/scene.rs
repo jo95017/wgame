@@ -216,6 +216,7 @@ pub fn setup(
         WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset("gltf/typhoon.glb"))),
         Transform::from_translation(ty.pos).with_rotation(rotation),
         TyphoonModel,
+        Visibility::Visible,
         ChildOf(root),
     ));
 

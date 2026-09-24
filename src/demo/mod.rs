@@ -3,6 +3,7 @@
 //! Generates the world in-process from the same seed as `export_world`, so
 //! it draws exactly what the Blender target renderer drew.
 
+pub mod air;
 pub mod camera;
 pub mod capture;
 pub mod card;
@@ -39,10 +40,12 @@ pub struct Options {
     pub after: f32,
     /// Game speed relative to real time.
     pub speed: f32,
+    /// Keep the camera on the Typhoon's sorties.
+    pub follow_air: bool,
 }
 
 pub const USAGE: &str = "usage: wgame [--seed N] [--texture SIZE] [--speed X] \
-    [--capture OUT.png [--frames N] [--live [--after SECONDS]]]";
+    [--capture OUT.png [--frames N] [--live [--after SECONDS] [--follow-air]]]";
 
 impl Options {
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, String> {
@@ -54,6 +57,7 @@ impl Options {
             live: false,
             after: 0.0,
             speed: 1.0,
+            follow_air: false,
         };
         let mut args = args.into_iter();
         while let Some(flag) = args.next() {
@@ -72,6 +76,7 @@ impl Options {
                         .map_err(|e| format!("bad frame count: {e}"))?
                 }
                 "--live" => o.live = true,
+                "--follow-air" => o.follow_air = true,
                 "--after" => o.after = value()?.parse().map_err(|e| format!("bad time: {e}"))?,
                 "--speed" => o.speed = value()?.parse().map_err(|e| format!("bad speed: {e}"))?,
                 other => return Err(format!("unknown option {other}")),
@@ -99,6 +104,9 @@ impl Options {
         }
         if (o.live || o.after > 0.0) && o.capture.is_none() {
             return Err("--live and --after only apply with --capture".to_string());
+        }
+        if o.follow_air && !o.live {
+            return Err("--follow-air needs --live".to_string());
         }
         if o.after > 0.0 && !o.live {
             return Err("--after needs --live: the frozen moment does not change".to_string());
@@ -189,7 +197,7 @@ pub fn run(options: Options) -> AppExit {
         app.insert_resource(Frozen);
     } else {
         // The battle itself.
-        app.add_plugins((combat::plugin, news::plugin))
+        app.add_plugins((combat::plugin, air::plugin, news::plugin))
             .add_systems(Update, scene::char_burnt);
     }
     // Only a person at the controls; a capture shows the scenario's own view
@@ -201,7 +209,11 @@ pub fn run(options: Options) -> AppExit {
                 spotting::plugin,
                 card::plugin,
                 clock::plugin,
-            ));
+            ))
+            .add_systems(Update, air::toggle_follow);
+    }
+    if options.follow_air {
+        app.insert_resource(air::FollowAir(true));
     }
     if let Some(path) = options.capture {
         app.insert_resource(capture::Capture {

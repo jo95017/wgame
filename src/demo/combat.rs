@@ -17,6 +17,8 @@ use bevy::prelude::*;
 /// Height of a gun above the ground, and of the point it aims at, metres.
 const GUN_HEIGHT: f32 = 2.2;
 const AIM_HEIGHT: f32 = 1.5;
+/// Light of a vehicle brewing up, lumens.
+pub const BREW_UP_LIGHT: f32 = 3.0e8;
 /// How long a vehicle burns before the fire dies, seconds.
 const BURN_TIME: f32 = 60.0;
 /// How long a muzzle flash lasts, seconds.
@@ -315,42 +317,19 @@ fn fly(
         commands.entity(entity).despawn();
         match round.hit {
             Some((target, true)) => {
-                if let Ok((mut vehicle, mut motion)) = vehicles.get_mut(target)
-                    && vehicle.condition == Condition::Active
-                {
-                    vehicle.condition = Condition::Burning;
-                    news.write(News(format!(
-                        "{} ({}) destroyed by a {}",
-                        vehicle.kind.name(),
-                        side(vehicle.faction),
-                        round.shooter.name()
-                    )));
-                    motion.order(Vec::new(), false);
-                    motion.speed = 0.0;
-                    commands.entity(target).insert(Burnt);
-                    // The fireball: a hot flash swelling and dying in a second.
-                    let ball = effects::spawn_billboard(
+                if let Ok((mut vehicle, mut motion)) = vehicles.get_mut(target) {
+                    let by = format!("a {}", round.shooter.name());
+                    brew_up(
                         &mut commands,
                         &fx,
                         root,
-                        &fx.fire,
-                        round.to + Vec3::Z * 2.0,
-                        4.0,
-                        0.0,
+                        &mut news,
+                        target,
+                        &mut vehicle,
+                        &mut motion,
+                        round.to,
+                        &by,
                     );
-                    commands.entity(ball).insert(Fade::new(1.0, 1.0, 4.0));
-                    commands.spawn((
-                        PointLight {
-                            color: Color::srgb(1.0, 0.6, 0.3),
-                            intensity: 3.0e8,
-                            range: 200.0,
-                            ..default()
-                        },
-                        Transform::from_translation(round.to + Vec3::Z * 4.0),
-                        Fade::new(0.35, 1.0, 1.0),
-                        ChildOf(root),
-                    ));
-                    effects::spawn_sparks(&mut commands, &fx, root, round.to, Some(1.2));
                 }
             }
             Some((_, false)) => {
@@ -358,35 +337,102 @@ fn fly(
                 effects::spawn_sparks(&mut commands, &fx, root, round.to, Some(0.4));
             }
             None => {
-                // Mud and smoke thrown up where the round lands, with its
-                // own material so it can fade.
                 let size = if round.gun { 7.0 } else { 2.0 };
-                let dust = materials.add(StandardMaterial {
-                    base_color: Color::linear_rgba(0.12, 0.1, 0.07, 0.9),
-                    base_color_texture: Some(fx.smoke_textures[1].clone()),
-                    alpha_mode: AlphaMode::Blend,
-                    unlit: true,
-                    ..default()
-                });
-                let puff = effects::spawn_billboard(
-                    &mut commands,
-                    &fx,
-                    root,
-                    &dust,
-                    round.to + Vec3::Z * size * 0.4,
-                    size,
-                    0.0,
-                );
-                commands.entity(puff).insert((
-                    Fade {
-                        fade_alpha: true,
-                        ..Fade::new(2.5, 1.0, 2.2)
-                    },
-                    Flying(Vec3::Z * 1.5),
-                ));
+                dust_puff(&mut commands, &fx, &mut materials, root, round.to, size);
             }
         }
     }
+}
+
+/// Destroys a vehicle, if it is not already: it brews up in a fireball,
+/// stops, drops its orders and is charred, and the news says what did it.
+#[allow(clippy::too_many_arguments)]
+pub fn brew_up(
+    commands: &mut Commands,
+    fx: &EffectAssets,
+    root: Entity,
+    news: &mut MessageWriter<News>,
+    target: Entity,
+    vehicle: &mut Vehicle,
+    motion: &mut Motion,
+    at: Vec3,
+    by: &str,
+) {
+    if vehicle.condition != Condition::Active {
+        return;
+    }
+    vehicle.condition = Condition::Burning;
+    news.write(News(format!(
+        "{} ({}) destroyed by {by}",
+        vehicle.kind.name(),
+        side(vehicle.faction)
+    )));
+    motion.order(Vec::new(), false);
+    motion.speed = 0.0;
+    commands.entity(target).insert(Burnt);
+    fireball(commands, fx, root, at, 4.0, BREW_UP_LIGHT);
+}
+
+/// A hot flash swelling and dying in a second, lighting the ground round
+/// it with `light` lumens, with debris sparks thrown out.
+pub fn fireball(
+    commands: &mut Commands,
+    fx: &EffectAssets,
+    root: Entity,
+    at: Vec3,
+    size: f32,
+    light: f32,
+) {
+    let ball =
+        effects::spawn_billboard(commands, fx, root, &fx.fire, at + Vec3::Z * 2.0, size, 0.0);
+    commands.entity(ball).insert(Fade::new(1.0, 1.0, 4.0));
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(1.0, 0.6, 0.3),
+            intensity: light,
+            range: 200.0,
+            ..default()
+        },
+        Transform::from_translation(at + Vec3::Z * 4.0),
+        Fade::new(0.35, 1.0, 1.0),
+        ChildOf(root),
+    ));
+    effects::spawn_sparks(commands, fx, root, at, Some(1.2));
+}
+
+/// Mud and smoke thrown up where a round lands, `size` metres across, with
+/// its own material so it can fade.
+pub fn dust_puff(
+    commands: &mut Commands,
+    fx: &EffectAssets,
+    materials: &mut Assets<StandardMaterial>,
+    root: Entity,
+    at: Vec3,
+    size: f32,
+) {
+    let dust = materials.add(StandardMaterial {
+        base_color: Color::linear_rgba(0.12, 0.1, 0.07, 0.9),
+        base_color_texture: Some(fx.smoke_textures[1].clone()),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        ..default()
+    });
+    let puff = effects::spawn_billboard(
+        commands,
+        fx,
+        root,
+        &dust,
+        at + Vec3::Z * size * 0.4,
+        size,
+        0.0,
+    );
+    commands.entity(puff).insert((
+        Fade {
+            fade_alpha: true,
+            ..Fade::new(2.5, 1.0, 2.2)
+        },
+        Flying(Vec3::Z * 1.5),
+    ));
 }
 
 /// Sets a newly burning vehicle alight: flames, light and a smoke pillar.
