@@ -7,9 +7,11 @@
 //! under the card, the card moves to the other bottom corner.
 
 use super::MapCamera;
+use super::combat::Gun;
 use super::orders::{Pointer, Selected};
 use super::spotting::colour;
 use super::units::{Motion, Vehicle, side, status};
+use crate::worldgen::scenario::Condition;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
@@ -152,6 +154,26 @@ fn setup(mut commands: Commands, mut layouts: ResMut<Assets<TextureAtlasLayout>>
     });
 }
 
+/// What a vehicle is doing, with its fire orders when it has any.
+fn doing(
+    vehicle: &Vehicle,
+    motion: &Motion,
+    gun: Option<&Gun>,
+    vehicles: &Query<(&Vehicle, &Motion, Option<&Gun>)>,
+) -> String {
+    let mut words = status(vehicle, motion);
+    if let Some(gun) = gun
+        && vehicle.condition == Condition::Active
+    {
+        if let Some((target, _, _)) = gun.focus.and_then(|f| vehicles.get(f).ok()) {
+            words += &format!("\nEngaging the {}", target.kind.name());
+        } else if gun.hold {
+            words += "\nHolding fire";
+        }
+    }
+    words
+}
+
 /// Fills the card in for the vehicle under the pointer, or the one selected.
 #[allow(clippy::too_many_arguments)]
 fn show(
@@ -165,7 +187,7 @@ fn show(
     ui_scale: Res<UiScale>,
     spots: Query<&GlobalTransform, With<Vehicle>>,
     assets: Res<AssetServer>,
-    vehicles: Query<(&Vehicle, &Motion)>,
+    vehicles: Query<(&Vehicle, &Motion, Option<&Gun>)>,
     selected: Query<Entity, With<Selected>>,
     mut nodes: Query<&mut Node>,
     mut images: Query<&mut ImageNode>,
@@ -181,7 +203,7 @@ fn show(
     let Ok(mut root) = nodes.get_mut(card.root) else {
         return;
     };
-    let Some((vehicle, motion)) = shown else {
+    let Some((vehicle, motion, gun)) = shown else {
         root.display = Display::None;
         card.showing = None;
         return;
@@ -236,7 +258,7 @@ fn show(
     for (part, words, tint) in [
         (card.name, vehicle.kind.name().to_string(), None),
         (card.side, side.to_string(), Some(colour(vehicle))),
-        (card.doing, status(vehicle, motion), None),
+        (card.doing, doing(vehicle, motion, gun, &vehicles), None),
     ] {
         if let Ok((mut text, mut text_colour)) = texts.get_mut(part) {
             if text.0 != words {

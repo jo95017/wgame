@@ -13,6 +13,7 @@ use super::{Battlefield, MapRoot};
 use crate::worldgen::rng::Rng;
 use crate::worldgen::scenario::{Condition, VehicleType};
 use bevy::prelude::*;
+use bevy::world_serialization::WorldInstanceReady;
 
 /// Height of a gun above the ground, and of the point it aims at, metres.
 const GUN_HEIGHT: f32 = 2.2;
@@ -135,6 +136,61 @@ pub fn kill_chance(shooter: VehicleType, target: VehicleType, face: Face) -> f32
 pub struct Gun {
     pub spec: WeaponSpec,
     pub ready_in: f32,
+    /// A target ordered by the player, engaged in preference to any other
+    /// whenever it can be seen and reached.
+    pub focus: Option<Entity>,
+    /// Holding fire: silent until an enemy comes within `HOLD_RANGE`.
+    pub hold: bool,
+    /// Where the current target is, for a turret to follow.
+    pub aim: Option<Vec2>,
+}
+
+/// A turret that traverses: its model node, that node's resting rotation,
+/// and how far round it is from dead ahead (radians, anticlockwise).
+#[derive(Component)]
+pub struct Turret {
+    node: Entity,
+    rest: Quat,
+    pub angle: f32,
+}
+
+/// Fastest a turret traverses, radians per second, and how close to its
+/// target it must be before the gun fires.
+const TRAVERSE_RATE: f32 = 0.42;
+const LAID_ON: f32 = 3.0 * std::f32::consts::PI / 180.0;
+/// How close an enemy must come before a vehicle holding fire opens up.
+pub const HOLD_RANGE: f32 = 250.0;
+/// Extra route cost per metre deep inside an enemy gun's reach, falling
+/// to nothing at the edge of its range.
+const DANGER_WEIGHT: f32 = 3.0;
+
+/// Wraps an angle into [-pi, pi).
+fn wrap(a: f32) -> f32 {
+    (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}
+
+/// Whether `shooter`'s weapon can destroy `target` from any side.
+pub fn threatens(shooter: VehicleType, target: VehicleType) -> bool {
+    weapon(shooter).is_some()
+        && [Face::Front, Face::Side, Face::Rear]
+            .iter()
+            .any(|&f| kill_chance(shooter, target, f) > 0.0)
+}
+
+/// Route cost per metre at `p` from enemy guns, given as `(position,
+/// range)`: highest close in, nothing out of range.
+pub fn danger(p: Vec2, threats: &[(Vec2, f32)]) -> f32 {
+    threats
+        .iter()
+        .map(|&(q, range)| {
+            let d = p.distance(q);
+            if d < range {
+                DANGER_WEIGHT * (1.0 - d / range)
+            } else {
+                0.0
+            }
+        })
+        .sum()
 }
 
 /// A round in flight from `from` to `to`, arriving after `flight` seconds.
@@ -167,7 +223,8 @@ pub fn plugin(app: &mut App) {
     let seed = app.world().resource::<Battlefield>().world.seed;
     app.insert_resource(Dice(Rng::new(seed ^ 0xC0_4BA7)))
         .add_observer(arm)
-        .add_systems(Update, (fire, fly, ignite, burn_down).chain());
+        .add_observer(fit_turret)
+        .add_systems(Update, (fire, traverse, fly, ignite, burn_down).chain());
 }
 
 /// Gives every armed vehicle its gun as it arrives, loaded at a random
@@ -182,7 +239,13 @@ fn arm(
         && let Some(spec) = weapon(vehicle.kind)
     {
         let ready_in = dice.0.range(0.5, spec.reload);
-        commands.entity(add.entity).insert(Gun { spec, ready_in });
+        commands.entity(add.entity).insert(Gun {
+            spec,
+            ready_in,
+            focus: None,
+            hold: false,
+            aim: None,
+        });
     }
 }
 
@@ -216,7 +279,7 @@ fn fire(
     fx: Res<EffectAssets>,
     root: Single<Entity, With<MapRoot>>,
     mut dice: ResMut<Dice>,
-    mut shooters: Query<(&Vehicle, &Motion, &mut Gun)>,
+    mut shooters: Query<(&Vehicle, &Motion, &mut Gun, Option<&Turret>)>,
     targets: Query<(Entity, &Vehicle, &Motion)>,
 ) {
     let world = &battlefield.world;
@@ -227,11 +290,19 @@ fn fire(
         .filter(|(_, v, _)| v.condition == Condition::Active)
         .map(|(e, v, m)| (e, *v, m.pos, m.heading, m.speed))
         .collect();
-    for (shooter, motion, mut gun) in &mut shooters {
+    for (shooter, motion, mut gun, turret) in &mut shooters {
         gun.ready_in -= dt;
         if gun.ready_in > 0.0 || shooter.condition != Condition::Active {
             continue;
         }
+        if gun.focus.is_some_and(|f| !live.iter().any(|l| l.0 == f)) {
+            gun.focus = None;
+        }
+        let range = if gun.hold {
+            gun.spec.range.min(HOLD_RANGE)
+        } else {
+            gun.spec.range
+        };
         let eye = motion.pos.extend(world.height.at(motion.pos) + GUN_HEIGHT);
         let candidates: Vec<(Vec2, bool)> = live
             .iter()
@@ -245,12 +316,29 @@ fn fire(
                 &world.height,
             )
         };
-        let Some((i, distance)) = choose_target(motion.pos, gun.spec.range, &candidates, seen)
+        // An ordered target first, at full range even when holding fire.
+        let focused = gun
+            .focus
+            .and_then(|f| live.iter().position(|l| l.0 == f))
+            .map(|i| (i, live[i].2.distance(motion.pos)))
+            .filter(|&(i, d)| d <= gun.spec.range && seen(i));
+        let Some((i, distance)) =
+            focused.or_else(|| choose_target(motion.pos, range, &candidates, seen))
         else {
             // Nothing in sight: look again shortly rather than every frame.
+            gun.aim = None;
             gun.ready_in = 0.5;
             continue;
         };
+        gun.aim = Some(live[i].2);
+        // A turret must come round onto the target before the gun fires.
+        if let Some(t) = turret {
+            let wanted = wrap((live[i].2 - motion.pos).to_angle() - motion.heading);
+            if wrap(wanted - t.angle).abs() > LAID_ON {
+                gun.ready_in = 0.1;
+                continue;
+            }
+        }
         let (target, victim, at, their_heading, their_speed) = live[i];
         let dice = &mut dice.0;
         gun.ready_in = gun.spec.reload * dice.range(0.85, 1.15);
@@ -435,6 +523,56 @@ pub fn dust_puff(
     ));
 }
 
+/// Fits a turret to a vehicle whose model has a turret node (named, as the
+/// asset pipeline names them, `<vehicle>_turret`), once the model has
+/// spawned. The node's origin is its turret ring (ADR-006), so it turns in
+/// place.
+fn fit_turret(
+    ready: On<WorldInstanceReady>,
+    mut commands: Commands,
+    guns: Query<(), With<Gun>>,
+    children: Query<&Children>,
+    names: Query<(&Name, &Transform)>,
+) {
+    if !guns.contains(ready.entity) {
+        return;
+    }
+    for part in children.iter_descendants(ready.entity) {
+        if let Ok((name, transform)) = names.get(part)
+            && name.as_str().ends_with("turret")
+        {
+            debug!("turret fitted to {:?}", ready.entity);
+            commands.entity(ready.entity).insert(Turret {
+                node: part,
+                rest: transform.rotation,
+                angle: 0.0,
+            });
+            return;
+        }
+    }
+}
+
+/// Swings turrets round towards their targets, and back to the front when
+/// there is none, at a limited rate.
+fn traverse(
+    time: Res<Time>,
+    mut turrets: Query<(&Motion, &Gun, &mut Turret)>,
+    mut nodes: Query<&mut Transform>,
+) {
+    let step = TRAVERSE_RATE * time.delta_secs();
+    for (motion, gun, mut turret) in &mut turrets {
+        let wanted = gun
+            .aim
+            .map_or(0.0, |a| wrap((a - motion.pos).to_angle() - motion.heading));
+        turret.angle = wrap(turret.angle + wrap(wanted - turret.angle).clamp(-step, step));
+        if let Ok(mut node) = nodes.get_mut(turret.node) {
+            // The model's up is +Y; a positive turn about it swings the gun
+            // to port, anticlockwise, as the angle counts.
+            node.rotation = Quat::from_rotation_y(turret.angle) * turret.rest;
+        }
+    }
+}
+
 /// Sets a newly burning vehicle alight: flames, light and a smoke pillar.
 fn ignite(
     mut commands: Commands,
@@ -568,5 +706,22 @@ mod tests {
             ),
             Face::Side
         );
+    }
+
+    #[test]
+    fn danger_is_worst_close_to_a_gun_and_nothing_beyond_its_reach() {
+        let threats = [(Vec2::ZERO, 500.0)];
+        assert!(danger(Vec2::new(100.0, 0.0), &threats) > danger(Vec2::new(400.0, 0.0), &threats));
+        assert_eq!(danger(Vec2::new(600.0, 0.0), &threats), 0.0);
+        assert!((danger(Vec2::ZERO, &threats) - DANGER_WEIGHT).abs() < 1e-6);
+    }
+
+    #[test]
+    fn machine_guns_threaten_lorries_but_not_tanks() {
+        use VehicleType::*;
+        assert!(threatens(Sdkfz251, Bedford));
+        assert!(!threatens(Sdkfz251, Firefly));
+        assert!(threatens(PanzerIv, Firefly));
+        assert!(!threatens(Jeep, PanzerIv));
     }
 }

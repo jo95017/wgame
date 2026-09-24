@@ -1,6 +1,9 @@
 //! Pointing, selecting and ordering vehicles.
 //!
-//! Shift-clicking the ground adds a waypoint after the current orders.
+//! Shift-clicking the ground adds a waypoint after the current orders, and
+//! routes steer clear of enemy guns that could destroy the vehicle. With
+//! vehicles selected, clicking an enemy orders them to engage it; H makes
+//! them hold their fire until the enemy is close.
 //! Clicking a vehicle selects it (Shift-click adds
 //! or removes), marking it with a ring; Escape clears the selection.
 //! Clicking the ground sends the selected vehicles there, each along its
@@ -13,10 +16,12 @@
 //! is picked by marching the pointer's ray over the heightfield: no mesh
 //! ray casts against millions of foliage triangles.
 
+use super::combat::{Gun, danger, threatens, weapon};
+use super::news::News;
 use super::units::{Motion, Vehicle};
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::worldgen::NAV_CELL;
-use crate::worldgen::scenario::VehicleType;
+use crate::worldgen::scenario::{Condition, VehicleType};
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
@@ -167,22 +172,40 @@ fn point(
 }
 
 /// Clicks select vehicles or send the selection to the ground clicked.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn select_and_order(
     mut commands: Commands,
     pointer: Res<Pointer>,
     buttons: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     battlefield: Res<Battlefield>,
-    vehicles: Query<&Vehicle>,
     selected: Query<Entity, With<Selected>>,
-    mut movers: Query<(&Vehicle, &mut Motion), With<Selected>>,
+    // Every vehicle, to read; and the selected ones, to give orders to.
+    mut vehicles: ParamSet<(
+        Query<(Entity, &Vehicle, &Motion)>,
+        Query<(&Vehicle, &mut Motion), With<Selected>>,
+    )>,
+    mut guns: Query<&mut Gun, With<Selected>>,
     mut marks: ResMut<ClickMarks>,
+    mut news: MessageWriter<News>,
 ) {
     if keys.just_pressed(KeyCode::Escape) {
         for e in &selected {
             commands.entity(e).remove::<Selected>();
         }
+    }
+    // H: the selection holds its fire, or opens fire again.
+    if keys.just_pressed(KeyCode::KeyH) && !guns.is_empty() {
+        let hold = guns.iter().any(|g| !g.hold);
+        for mut gun in &mut guns {
+            gun.hold = hold;
+        }
+        let words = if hold {
+            "Holding fire until the enemy is close (H to open fire)"
+        } else {
+            "Firing at will"
+        };
+        news.write(News(words.to_string()));
     }
     // Option + pointer movement turns the camera; no clicks then.
     let option = keys.pressed(KeyCode::AltLeft) || keys.pressed(KeyCode::AltRight);
@@ -191,9 +214,28 @@ fn select_and_order(
     }
     let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
 
+    let everyone: Vec<(Entity, Vehicle, Vec2)> = vehicles
+        .p0()
+        .iter()
+        .map(|(e, v, m)| (e, *v, m.pos))
+        .collect();
     if let Some(hit) = pointer.vehicle
-        && vehicles.contains(hit)
+        && let Some(&(_, clicked, _)) = everyone.iter().find(|(e, _, _)| *e == hit)
     {
+        // Clicking an enemy of the whole selection orders it engaged.
+        let sides: Vec<_> = everyone
+            .iter()
+            .filter(|(e, _, _)| selected.contains(*e))
+            .map(|(_, v, _)| v.faction)
+            .collect();
+        let hostile = !sides.is_empty() && sides.iter().all(|&f| f != clicked.faction);
+        if hostile && !shift && clicked.condition == Condition::Active && !guns.is_empty() {
+            for mut gun in &mut guns {
+                gun.focus = Some(hit);
+            }
+            news.write(News(format!("Engaging the {}", clicked.kind.name())));
+            return;
+        }
         if shift {
             if selected.contains(hit) {
                 commands.entity(hit).remove::<Selected>();
@@ -212,6 +254,7 @@ fn select_and_order(
     let Some(goal) = pointer.ground.map(|g| g.truncate()) else {
         return;
     };
+    let mut movers = vehicles.p1();
     let mut group: Vec<_> = movers.iter_mut().filter(|(v, _)| v.can_move()).collect();
     if group.is_empty() {
         return;
@@ -234,11 +277,22 @@ fn select_and_order(
     let slots = formation(goal, facing, group.len());
     let world = &battlefield.world;
     for ((vehicle, motion), slot) in group.iter_mut().zip(slots) {
+        // Steer clear of the enemy guns that could destroy this vehicle.
+        let threats: Vec<(Vec2, f32)> = everyone
+            .iter()
+            .filter(|(_, v, _)| {
+                v.faction != vehicle.faction
+                    && v.condition == Condition::Active
+                    && threatens(v.kind, vehicle.kind)
+            })
+            .filter_map(|(_, v, p)| weapon(v.kind).map(|w| (*p, w.range)))
+            .collect();
         let start = from(motion);
         match world
             .nav
-            .find_path(start, slot, vehicle.kind.mobility(), &|_| 0.0)
-        {
+            .find_path(start, slot, vehicle.kind.mobility(), &|p| {
+                danger(p, &threats)
+            }) {
             Some(mut path) => {
                 // The first waypoint is the cell the leg starts in.
                 if path.len() > 1 && path[0].distance(start) < NAV_CELL * 1.5 {

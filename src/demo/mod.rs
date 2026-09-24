@@ -28,6 +28,23 @@ use std::path::PathBuf;
 pub const WIDTH: u32 = 1600;
 pub const HEIGHT: u32 = 900;
 
+/// Parses `X,Y,DISTANCE` (metres) for `--view`.
+fn parse_view(text: &str) -> Result<(Vec2, f32), String> {
+    let parts: Vec<f32> = text
+        .split(',')
+        .map(|p| p.trim().parse::<f32>())
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("bad view {text:?}: {e}"))?;
+    match parts[..] {
+        [x, y, d] if x.abs() <= worldgen::HALF && y.abs() <= worldgen::HALF && d > 0.0 => {
+            Ok((Vec2::new(x, y), d))
+        }
+        _ => Err(format!(
+            "--view wants X,Y,DISTANCE on the map, not {text:?}"
+        )),
+    }
+}
+
 /// Command-line options.
 #[derive(Debug, PartialEq)]
 pub struct Options {
@@ -43,10 +60,13 @@ pub struct Options {
     pub speed: f32,
     /// Keep the camera on the Typhoon's sorties.
     pub follow_air: bool,
+    /// Start looking at this map point from this distance, instead of the
+    /// scenario's view.
+    pub view: Option<(Vec2, f32)>,
 }
 
 pub const USAGE: &str = "usage: wgame [--seed N] [--texture SIZE] [--speed X] \
-    [--capture OUT.png [--frames N] [--live [--after SECONDS] [--follow-air]]]";
+    [--capture OUT.png [--frames N] [--live [--after SECONDS] [--follow-air]]] [--view X,Y,DISTANCE]";
 
 impl Options {
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, String> {
@@ -59,6 +79,7 @@ impl Options {
             after: 0.0,
             speed: 1.0,
             follow_air: false,
+            view: None,
         };
         let mut args = args.into_iter();
         while let Some(flag) = args.next() {
@@ -78,6 +99,7 @@ impl Options {
                 }
                 "--live" => o.live = true,
                 "--follow-air" => o.follow_air = true,
+                "--view" => o.view = Some(parse_view(&value()?)?),
                 "--after" => o.after = value()?.parse().map_err(|e| format!("bad time: {e}"))?,
                 "--speed" => o.speed = value()?.parse().map_err(|e| format!("bad speed: {e}"))?,
                 other => return Err(format!("unknown option {other}")),
@@ -154,7 +176,11 @@ fn spawn_root(mut commands: Commands) {
 
 pub fn run(options: Options) -> AppExit {
     let world = worldgen::generate(options.seed);
-    let scenario = worldgen::scenario::generate(&world, options.seed);
+    let mut scenario = worldgen::scenario::generate(&world, options.seed);
+    if let Some((focus, distance)) = options.view {
+        scenario.camera.focus = focus;
+        scenario.camera.distance = distance;
+    }
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -261,6 +287,12 @@ mod tests {
         assert!(parse(&["--frames", "2"]).is_err());
         assert!(parse(&["--fly"]).is_err());
         assert!(parse(&["--speed", "100"]).is_err());
+        assert!(parse(&["--view", "1,2"]).is_err());
+        assert!(parse(&["--view", "99999,0,100"]).is_err());
+        assert_eq!(
+            parse(&["--view", "10,-20,150"]).unwrap().view,
+            Some((Vec2::new(10.0, -20.0), 150.0))
+        );
         assert!(parse(&["--live"]).is_err(), "--live without --capture");
         assert!(
             parse(&["--capture", "a.png", "--after", "30"]).is_err(),
