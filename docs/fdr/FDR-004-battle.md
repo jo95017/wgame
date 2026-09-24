@@ -1,0 +1,90 @@
+# FDR-004: The battle
+
+**Status:** Active
+**Last reviewed:** 2026-09-24
+
+## Overview
+
+The live game on the battlefield of FDR-003: the player commands vehicles
+with an RTS camera while both sides fight automatically, a Typhoon flies
+strikes against German vehicles, and reinforcements arrive by road. All
+combat numbers are game tuning for the feel of a bocage fight, not
+historical data.
+
+## Behavior
+
+- **Camera** (`demo/camera.rs`): orbits a focus point; keys, edge pan,
+  right-drag, wheel, trackpad pinch, twist, Command + two-finger swipe and
+  Option + one-finger swipe. Eases to each move, stays over the ground and
+  inside the map.
+- **Orders** (`demo/orders.rs`): click to select, Shift-click to add or
+  remove, click the ground to move in formation, Shift-click to add
+  waypoints, click an enemy to engage it, H to hold fire. A ring marks the
+  point clicked; selected vehicles show their routes.
+- **Driving** (`demo/units.rs`): A* routes over the nav grid with turn-rate
+  limits, turning circles for wheeled vehicles, slowing for tight turns and
+  soft ground, braking to stop. Routes avoid enemy guns that could destroy
+  the vehicle. An unreachable goal is approached as closely as possible.
+- **Fighting** (`demo/combat.rs`): armed vehicles fire at the nearest
+  enemy they can see and reach once reloaded, an engage order first. Hit
+  chance falls with range and movement; kill chance depends on the face
+  struck. Kills brew up, burn for a minute under a smoke pillar and smoke
+  on as wrecks. The Firefly's turret traverses onto its target first.
+- **Air** (`demo/air.rs`): Typhoon sorties from the British rear, with RP-3
+  salvoes that scatter; direct hits and nearby blasts can kill. T follows.
+- **Reinforcements** (`demo/reinforce.rs`): small groups per side by road
+  every 150 s (first at 90 s) while a side has fewer than ten vehicles.
+- **Interface**: the vehicle card, Tab spotting markers, a news feed, and
+  game speed (Space/P pause, `[` `]` speed).
+- **Captures**: `--live [--after S] [--speed X] [--follow-air]` and
+  `--view X,Y,D` capture a running battle, so new visuals can be checked
+  without a person watching.
+
+## Design Decisions
+
+### 1. Automatic fire, with the player shaping it
+
+**Decision:** Every armed vehicle fires by itself; the player chooses a
+target (engage) or withholds fire (hold), rather than firing by hand.
+**Rationale:** An RTS player manages many vehicles; firing each by hand
+does not scale. The issue's "double-click to fire" was dropped because
+automatic fire already does it.
+
+### 2. Armour by face, movement spoils aim
+
+**Decision:** Kill chance depends on front, side or rear, judged from the
+target's heading; firing on the move hits a third as often, and a target
+at road speed half as often.
+**Rationale:** The first version killed with nearly every hit, which the
+user noticed; manoeuvre and stopping to fire should matter, as they did.
+
+### 3. One seeded RNG for the battle
+
+**Decision:** Fire, rockets and reinforcements draw from one `Dice`
+resource seeded from the world seed.
+**Rationale:** The same seed with the same orders at the same moments
+fights the same battle, which makes bugs reproducible.
+
+### 4. Own picking, not mesh ray casts
+
+**Decision:** Vehicles are picked on screen within 24 px; the ground by
+marching the pointer's ray over the heightfield.
+**Rationale:** The foliage is ~6M triangles; mesh ray casts would be
+costly, and small distant vehicles are easier to hit on screen.
+
+### 5. Camera and interface on real time
+
+**Decision:** The camera, card and news run on real time; the battle on
+virtual time.
+**Rationale:** The view must still move while the game is paused.
+
+## Known gaps
+
+- Vehicles pass through one another; there is no collision avoidance.
+- Germans do not manoeuvre except their reinforcements driving up.
+- Road speeds are recalled, not checked against sources.
+- There is no objective or end to the battle.
+
+## Future Work
+
+- Collision avoidance, German behaviour, an objective.

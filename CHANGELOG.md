@@ -4,6 +4,19 @@
 
 ### Added
 
+- **The battle** (see [FDR-004](docs/fdr/FDR-004-battle.md)): an RTS camera
+  for mouse and trackpad; selection, formation moves, waypoints, engage and
+  hold-fire orders; driving with believable handling on A* routes that
+  avoid enemy guns; automatic fire with armour by face and movement
+  penalties; fires, smoke pillars and wrecks; Typhoon rocket strikes;
+  reinforcements by road; a vehicle card, Tab spotting markers, a news
+  feed, pause and game speed. `--live`, `--after`, `--speed`,
+  `--follow-air` and `--view` capture a running battle.
+
+### Fixed
+
+- Tank ruts no longer join in a semicircle past the end of a track.
+
 - **Live battlefield scene in Bevy** (`src/demo`): the generated world with
   its baked ground, instanced foliage, vehicles, sun, sky, haze and the frozen
   battle moment (tracers, muzzle flashes, rockets, fire and a smoke pillar),
