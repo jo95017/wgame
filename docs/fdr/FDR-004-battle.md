@@ -36,6 +36,10 @@ historical data.
   salvoes that scatter; direct hits and nearby blasts can kill. T follows.
 - **Reinforcements** (`demo/reinforce.rs`): small groups per side by road
   every 150 s (first at 90 s) while a side has fewer than ten vehicles.
+- **Objective** (`demo/objective.rs`): the German-held village. The British
+  take it by holding it uncontested for 45 s; the Germans move up to meet
+  British vehicles near it and bring strays home. A panel and a ring on the
+  ground show its state. Taking it is announced; play continues.
 - **Interface**: the vehicle card, Tab spotting markers, a news feed, and
   game speed (Space/P pause, `[` `]` speed).
 - **Captures**: `--live [--after S] [--speed X] [--follow-air]` and
@@ -90,10 +94,11 @@ virtual time.
 
 ## Known gaps
 
-- Germans do not manoeuvre except their reinforcements driving up.
+- German behaviour is only local defence of the village: no flanking,
+  withdrawal or use of cover.
 - Road speeds are recalled, not checked against sources.
-- There is no objective or end to the battle.
+- Taking the village does not end the battle, and the Germans cannot win.
 
 ## Future Work
 
-- German behaviour, an objective.
+- Richer German behaviour; an end to the battle.

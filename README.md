@@ -209,6 +209,13 @@ at its rear edge and drive up to its position; British arrivals then wait
 for orders. A news feed at the top of the screen reports kills, air strikes
 and arrivals.
 
+The objective is the village the Germans hold, ringed on the ground: red
+while they hold it, gold otherwise. The British take it by having vehicles
+in it, and no live German vehicle, for 45 seconds; a panel at the top left
+shows who holds it and the count. The Germans move up to meet British
+vehicles that come near it, and idle ones that stray are brought back.
+Taking it is announced; the battle carries on.
+
 A capture shows the target's frozen battle moment instead of a live
 battle. `--live` captures a running battle instead, after `--after`
 seconds of game time, optionally at `--speed` and with `--follow-air`

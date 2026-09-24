@@ -116,9 +116,19 @@ pub struct CameraPose {
     pub fov_y: f32,
 }
 
+/// The village the battle is for: the Germans hold it, the British must
+/// take it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Objective {
+    pub name: String,
+    pub centre: Vec2,
+    pub radius: f32,
+}
+
 #[derive(Clone, Debug)]
 pub struct Scenario {
     pub front: Vec2,
+    pub objective: Objective,
     pub deployments: Vec<Deployment>,
     pub tableau: Tableau,
     pub camera: CameraPose,
@@ -410,6 +420,11 @@ pub fn generate(w: &World, seed: u64) -> Scenario {
 
     Scenario {
         front: focus,
+        objective: Objective {
+            name: held.name.clone(),
+            centre: held.centre,
+            radius: held.radius,
+        },
         deployments: d,
         tableau: Tableau {
             shots,

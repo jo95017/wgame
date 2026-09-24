@@ -12,6 +12,7 @@ pub mod combat;
 pub mod convert;
 pub mod effects;
 pub mod news;
+pub mod objective;
 pub mod orders;
 pub mod reinforce;
 pub mod scene;
@@ -224,8 +225,14 @@ pub fn run(options: Options) -> AppExit {
         app.insert_resource(Frozen);
     } else {
         // The battle itself.
-        app.add_plugins((combat::plugin, air::plugin, reinforce::plugin, news::plugin))
-            .add_systems(Update, scene::char_burnt);
+        app.add_plugins((
+            combat::plugin,
+            air::plugin,
+            reinforce::plugin,
+            news::plugin,
+            objective::plugin,
+        ))
+        .add_systems(Update, scene::char_burnt);
     }
     // Only a person at the controls; a capture shows the scenario's own view
     // and nothing may move it.
