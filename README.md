@@ -170,7 +170,10 @@ focus on the map.
 | Move | click the ground: the selection drives there in formation, and a ring briefly marks the point clicked |
 | Add a waypoint | Shift-click the ground: the new leg starts where the current orders end |
 | See where vehicles are going | select them: each moving one shows its route and destination |
-| Spot every vehicle | Tab toggles markers over them: blue British, red German, grey burnt out |
+| Spot every vehicle | Tab toggles markers over them: blue British, red German, grey burnt out; a hollow ring marks the Typhoon |
+| Pause | Space or P |
+| Game speed | `[` and `]` halve and double it, from x0.25 to x8 |
+| Follow the Typhoon | T toggles keeping the camera on its strikes |
 
 Each vehicle finds its own route: tanks cross fields and, as a last resort,
 hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on
@@ -190,8 +193,22 @@ for a minute under a pillar of black smoke, then smokes on as a wreck. The
 Firefly's 17-pounder is the surer tank killer; the machine gun only
 threatens soft vehicles. These are game values, not historical data.
 
+A Typhoon flies sorties from the British rear: in at height, diving on a
+German vehicle (tanks first), eight RP-3 rockets in pairs, then home and
+back again after a minute or two. The rockets scatter widely; a direct hit
+usually kills, and the blast can wreck soft vehicles nearby.
+
+Every two and a half minutes (first at a minute and a half) each side with
+fewer than ten vehicles left is sent reinforcements, which arrive by road
+at its rear edge and drive up to its position; British arrivals then wait
+for orders. A news feed at the top of the screen reports kills, air strikes
+and arrivals.
+
 A capture shows the target's frozen battle moment instead of a live
-battle. `--capture` waits for every model to load,
+battle. `--live` captures a running battle instead, after `--after`
+seconds of game time, optionally at `--speed` and with `--follow-air`
+keeping the camera on the Typhoon: for example
+`cargo run --release -- --capture out.png --live --after 90 --speed 8`. `--capture` waits for every model to load,
 times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
 off-screen, so it works when the window is hidden; frame times are only
 meaningful when the window is visible.

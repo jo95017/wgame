@@ -30,9 +30,9 @@ pub fn label(paused: bool, speed: f32) -> Option<String> {
         Some("Paused".to_string())
     } else if (speed - 1.0).abs() > 1e-3 {
         Some(if speed >= 1.0 {
-            format!("×{speed:.0}")
+            format!("x{speed:.0}")
         } else {
-            format!("×{speed}")
+            format!("x{speed}")
         })
     } else {
         None
@@ -114,7 +114,7 @@ mod tests {
     fn the_indicator_shows_only_when_not_at_normal_speed() {
         assert_eq!(label(false, 1.0), None);
         assert_eq!(label(true, 1.0).as_deref(), Some("Paused"));
-        assert_eq!(label(false, 4.0).as_deref(), Some("×4"));
-        assert_eq!(label(false, 0.25).as_deref(), Some("×0.25"));
+        assert_eq!(label(false, 4.0).as_deref(), Some("x4"));
+        assert_eq!(label(false, 0.25).as_deref(), Some("x0.25"));
     }
 }

@@ -259,6 +259,12 @@ pub fn setup(
         .spawn((
             Camera3d::default(),
             render_target(capture_target.as_deref()),
+            // Shadow detail is judged from this camera even when it renders
+            // off-screen for a capture, where Bevy cannot find it itself.
+            bevy::camera::ShadowLodOrigin,
+            // The interface draws through this camera, so it appears in
+            // off-screen captures too.
+            bevy::ui::IsDefaultUiCamera,
             Camera {
                 clear_color: ClearColorConfig::Custom(Color::linear_rgb(0.33, 0.35, 0.37)),
                 ..default()
