@@ -40,6 +40,11 @@ historical data.
   take it by holding it uncontested for 45 s; the Germans move up to meet
   British vehicles near it and bring strays home. A panel and a ring on the
   ground show its state. Taking it is announced; play continues.
+- **Fog of war** (`demo/fog.rs`): German vehicles are shown only while a
+  British vehicle or the Typhoon sees them (900 m, line of sight) and for
+  8 s after; firing reveals the shooter; burning and wrecked vehicles stay
+  shown. Hidden vehicles are also left off the markers, minimap and
+  picking. F toggles it. It is the player's view only.
 - **Interface**: the vehicle card, Tab spotting markers, a news feed,
   game speed (Space/P pause, `[` `]` speed), a minimap (north up, click to
   jump; interface panels that take the pointer block orders beneath them)

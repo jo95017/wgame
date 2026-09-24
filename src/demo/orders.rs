@@ -17,6 +17,7 @@
 //! ray casts against millions of foliage triangles.
 
 use super::combat::{Gun, danger, threatens, weapon};
+use super::fog::Concealed;
 use super::minimap::BlocksPointer;
 use super::news::News;
 use super::units::{Motion, Vehicle};
@@ -141,13 +142,15 @@ fn setup(mut commands: Commands, mut materials: ResMut<Assets<StandardMaterial>>
 }
 
 /// Works out what is under the pointer.
+#[allow(clippy::type_complexity)]
 fn point(
     mut pointer: ResMut<Pointer>,
     battlefield: Res<Battlefield>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<MapCamera>>,
     root: Single<&GlobalTransform, With<MapRoot>>,
-    vehicles: Query<(Entity, &GlobalTransform), With<Vehicle>>,
+    // What the fog hides cannot be picked.
+    vehicles: Query<(Entity, &GlobalTransform), (With<Vehicle>, Without<Concealed>)>,
 ) {
     *pointer = Pointer::default();
     let Some(cursor) = window.cursor_position() else {

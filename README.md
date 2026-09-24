@@ -178,6 +178,7 @@ focus on the map.
 | Follow the Typhoon | T toggles keeping the camera on its strikes |
 | Jump the camera | click or drag on the minimap at the top right |
 | See all the controls | ? or F1 |
+| Fog of war | F toggles it |
 
 Each vehicle finds its own route: tanks cross fields and, as a last resort,
 hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on
@@ -210,6 +211,12 @@ fewer than ten vehicles left is sent reinforcements, which arrive by road
 at its rear edge and drive up to its position; British arrivals then wait
 for orders. A news feed at the top of the screen reports kills, air strikes
 and arrivals.
+
+You see a German vehicle only while one of your vehicles or the Typhoon
+can see it (within 900 m, with a clear line past hedges, woods, buildings
+and the lie of the land), and for 8 seconds after; a gun firing gives
+itself away. Burning and burnt-out vehicles stay in view. F toggles the
+fog for sandbox play; the Germans are never blinded by it.
 
 The objective is the village the Germans hold, ringed on the ground: red
 while they hold it, gold otherwise. The British take it by having vehicles

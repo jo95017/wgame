@@ -108,6 +108,8 @@ pub fn spawn_vehicle(
         Transform::from_translation(at).with_rotation(rotation),
         vehicle,
         Motion::at_rest(pos, heading),
+        // Fog of war hides and shows the whole vehicle.
+        Visibility::Inherited,
         ChildOf(root),
     ));
     if vehicle.condition != Condition::Active {

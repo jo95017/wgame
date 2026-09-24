@@ -4,6 +4,7 @@
 
 use super::camera::{Rig, clamp};
 use super::convert;
+use super::fog::Concealed;
 use super::objective::Village;
 use super::spotting::colour;
 use super::units::{Motion, Vehicle};
@@ -120,7 +121,7 @@ fn setup(mut commands: Commands, battlefield: Res<Battlefield>, mut images: ResM
 #[allow(clippy::type_complexity)]
 fn update(
     village: Res<Village>,
-    vehicles: Query<(&Vehicle, &Motion)>,
+    vehicles: Query<(&Vehicle, &Motion), Without<Concealed>>,
     rig: Single<&Rig, With<MapCamera>>,
     mut dots: Query<
         (&Dot, &mut Node, &mut BackgroundColor),

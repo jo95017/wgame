@@ -131,6 +131,10 @@ pub fn kill_chance(shooter: VehicleType, target: VehicleType, face: Face) -> f32
     }
 }
 
+/// A gun has just fired, from this vehicle.
+#[derive(Message, Clone, Copy, Debug)]
+pub struct Shot(pub Entity);
+
 /// A vehicle's gun: seconds until it can fire again.
 #[derive(Component)]
 pub struct Gun {
@@ -222,6 +226,7 @@ pub struct Dice(pub Rng);
 pub fn plugin(app: &mut App) {
     let seed = app.world().resource::<Battlefield>().world.seed;
     app.insert_resource(Dice(Rng::new(seed ^ 0xC0_4BA7)))
+        .add_message::<Shot>()
         .add_observer(arm)
         .add_observer(fit_turret)
         .add_systems(Update, (fire, traverse, fly, ignite, burn_down).chain());
@@ -279,8 +284,9 @@ fn fire(
     fx: Res<EffectAssets>,
     root: Single<Entity, With<MapRoot>>,
     mut dice: ResMut<Dice>,
-    mut shooters: Query<(&Vehicle, &Motion, &mut Gun, Option<&Turret>)>,
+    mut shooters: Query<(Entity, &Vehicle, &Motion, &mut Gun, Option<&Turret>)>,
     targets: Query<(Entity, &Vehicle, &Motion)>,
+    mut shots: MessageWriter<Shot>,
 ) {
     let world = &battlefield.world;
     let dt = time.delta_secs();
@@ -290,7 +296,7 @@ fn fire(
         .filter(|(_, v, _)| v.condition == Condition::Active)
         .map(|(e, v, m)| (e, *v, m.pos, m.heading, m.speed))
         .collect();
-    for (shooter, motion, mut gun, turret) in &mut shooters {
+    for (shooter_entity, shooter, motion, mut gun, turret) in &mut shooters {
         gun.ready_in -= dt;
         if gun.ready_in > 0.0 || shooter.condition != Condition::Active {
             continue;
@@ -368,6 +374,7 @@ fn fire(
                 .entity(part)
                 .insert(Fade::new(FLASH_TIME, 1.0, 1.0));
         }
+        shots.write(Shot(shooter_entity));
         let round = effects::spawn_tracer(&mut commands, &fx, *root, muzzle, dir, 0.0);
         commands.entity(round).insert(Round {
             from: muzzle,

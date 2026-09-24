@@ -11,6 +11,7 @@ pub mod clock;
 pub mod combat;
 pub mod convert;
 pub mod effects;
+pub mod fog;
 pub mod help;
 pub mod minimap;
 pub mod news;
@@ -234,6 +235,7 @@ pub fn run(options: Options) -> AppExit {
             news::plugin,
             objective::plugin,
             minimap::plugin,
+            fog::plugin,
         ))
         .add_systems(Update, scene::char_burnt);
     }

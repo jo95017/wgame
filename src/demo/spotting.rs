@@ -5,6 +5,7 @@
 //! pick out.
 
 use super::MapCamera;
+use super::fog::Concealed;
 use super::scene::TyphoonModel;
 use super::units::Vehicle;
 use crate::worldgen::scenario::{Condition, Faction};
@@ -62,7 +63,7 @@ fn draw(
     mut gizmos: Gizmos<Spotting>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&GlobalTransform, &Projection), With<MapCamera>>,
-    vehicles: Query<(&Vehicle, &GlobalTransform)>,
+    vehicles: Query<(&Vehicle, &GlobalTransform), Without<Concealed>>,
     aircraft: Query<(&GlobalTransform, &Visibility), With<TyphoonModel>>,
 ) {
     if !showing.0 {
