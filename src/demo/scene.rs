@@ -8,6 +8,7 @@
 use super::camera::{self, Rig};
 use super::capture::{CaptureTarget, render_target};
 use super::convert;
+use super::orders::SelectionRing;
 use super::units::{Motion, Vehicle};
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::scenery::{self, Layer, foliage};
@@ -82,13 +83,13 @@ fn vertex_colour_material(roughness: f32) -> StandardMaterial {
     }
 }
 
-/// A vehicle that has burnt: every part of it gets the burnt material once
-/// its glTF scene has spawned.
+/// A vehicle that has burnt: every part of it gets the burnt material,
+/// when its glTF scene spawns or, if it is already there, at once.
 #[derive(Component)]
-struct Burnt;
+pub struct Burnt;
 
 #[derive(Resource)]
-struct BurntMaterial(Handle<StandardMaterial>);
+pub struct BurntMaterial(Handle<StandardMaterial>);
 
 #[allow(clippy::too_many_arguments)]
 pub fn setup(
@@ -274,6 +275,23 @@ pub fn setup(
                 ..default()
             },
         ));
+}
+
+/// Chars a vehicle destroyed in play, whose model has already spawned. The
+/// selection ring is a child of the vehicle too, and is left alone.
+pub fn char_burnt(
+    added: Query<Entity, Added<Burnt>>,
+    burnt: Res<BurntMaterial>,
+    children: Query<&Children>,
+    mut parts: Query<&mut MeshMaterial3d<StandardMaterial>, Without<SelectionRing>>,
+) {
+    for vehicle in &added {
+        for part in children.iter_descendants(vehicle) {
+            if let Ok(mut material) = parts.get_mut(part) {
+                material.0 = burnt.0.clone();
+            }
+        }
+    }
 }
 
 /// Gives every mesh in a burnt vehicle's spawned scene the burnt material.

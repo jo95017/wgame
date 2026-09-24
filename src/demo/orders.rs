@@ -43,7 +43,7 @@ pub struct Selected;
 
 /// The ring under a selected vehicle.
 #[derive(Component)]
-struct SelectionRing;
+pub struct SelectionRing;
 
 #[derive(Resource)]
 struct RingMaterial(Handle<StandardMaterial>);

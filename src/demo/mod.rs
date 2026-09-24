@@ -6,6 +6,7 @@
 pub mod camera;
 pub mod capture;
 pub mod card;
+pub mod combat;
 pub mod convert;
 pub mod effects;
 pub mod orders;
@@ -90,6 +91,11 @@ pub struct Battlefield {
 #[derive(Component)]
 pub struct MapRoot;
 
+/// Present when capturing: the scene holds the target's frozen moment
+/// instead of fighting a live battle.
+#[derive(Resource)]
+pub struct Frozen;
+
 /// The player's view.
 #[derive(Component)]
 pub struct MapCamera;
@@ -122,24 +128,42 @@ pub fn run(options: Options) -> AppExit {
     })
     .add_systems(
         Startup,
-        (spawn_root, (scene::setup, effects::setup)).chain(),
+        (
+            spawn_root,
+            effects::load_assets,
+            (scene::setup, effects::setup),
+        )
+            .chain(),
     )
     .add_systems(
         Update,
-        (units::drive, camera::follow, effects::face_camera).chain(),
+        (
+            units::drive,
+            camera::follow,
+            effects::face_camera,
+            effects::animate,
+        )
+            .chain(),
     );
     // A capture shows the scenario's own view; nothing may move it.
     if options.capture.is_none() {
         app.add_systems(Update, camera::steer.before(camera::follow))
-            .add_plugins((orders::plugin, spotting::plugin, card::plugin));
+            .add_plugins((
+                orders::plugin,
+                spotting::plugin,
+                card::plugin,
+                combat::plugin,
+            ))
+            .add_systems(Update, scene::char_burnt);
     }
     if let Some(path) = options.capture {
-        app.insert_resource(capture::Capture {
-            path,
-            frames: options.frames,
-            size: UVec2::new(WIDTH, HEIGHT),
-        })
-        .add_plugins(capture::plugin);
+        app.insert_resource(Frozen)
+            .insert_resource(capture::Capture {
+                path,
+                frames: options.frames,
+                size: UVec2::new(WIDTH, HEIGHT),
+            })
+            .add_plugins(capture::plugin);
     }
     app.run()
 }

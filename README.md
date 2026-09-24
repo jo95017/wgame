@@ -175,7 +175,23 @@ focus on the map.
 Each vehicle finds its own route: tanks cross fields and, as a last resort,
 hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on
 them. A goal out of reach is approached as closely as the vehicle can get.
-Burning and burnt-out vehicles do not move. `--capture` waits for every model to load,
+Burning and burnt-out vehicles do not move.
+
+The battle runs by itself. Every armed vehicle fires at the nearest enemy it
+can see and reach, once reloaded: tanks out to 850 m, the half-track's
+machine gun to 500 m; Jeeps and lorries are unarmed. Hedges, woods,
+buildings and the lie of the land block sight. A shot's chance of hitting
+falls with range, and movement spoils it: firing on the move hits a third
+as often, and a target at road speed is hit half as often. Whether a hit
+destroys the target depends on the face it strikes: tanks are thickest in
+front, so a head-on duel takes several hits and a flank or rear shot
+usually decides it. A destroyed vehicle brews up in a fireball and burns
+for a minute under a pillar of black smoke, then smokes on as a wreck. The
+Firefly's 17-pounder is the surer tank killer; the machine gun only
+threatens soft vehicles. These are game values, not historical data.
+
+A capture shows the target's frozen battle moment instead of a live
+battle. `--capture` waits for every model to load,
 times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
 off-screen, so it works when the window is hidden; frame times are only
 meaningful when the window is visible.
