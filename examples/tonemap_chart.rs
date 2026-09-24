@@ -1,4 +1,4 @@
-//! Renders the tone-mapping chart in `.dream-loop/chart.json` through the
+//! Renders the tone-mapping chart in `tools/tonemap_chart.json` through the
 //! demo camera's display transform, for calibrating it against Blender's.
 //!
 //!     cargo run --release --example tonemap_chart -- out.png
@@ -78,13 +78,13 @@ fn main() -> ExitCode {
         eprintln!("usage: tonemap_chart OUT.png");
         return ExitCode::FAILURE;
     };
-    let chart: Chart = match std::fs::read_to_string(".dream-loop/chart.json")
+    let chart: Chart = match std::fs::read_to_string("tools/tonemap_chart.json")
         .map_err(|e| e.to_string())
         .and_then(|s| serde_json::from_str(&s).map_err(|e| e.to_string()))
     {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("tonemap_chart: cannot read .dream-loop/chart.json: {e}");
+            eprintln!("tonemap_chart: cannot read tools/tonemap_chart.json: {e}");
             return ExitCode::FAILURE;
         }
     };

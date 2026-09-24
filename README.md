@@ -44,6 +44,8 @@ tools/
   legibility_sheet.py  magnifies the distance renders so they can be judged
   view_model.py        opens a built .glb in Blender's GUI to inspect it
   overlay_reference.py lays a model's silhouette over a reference drawing
+  render_target.py     renders the battlefield target frame from an export
+  tonemap_chart.py     renders the tone-mapping chart through Blender's AgX
 tests/                 validation, run without Blender
 src/                   the Rust crate (Bevy 0.19.1)
   worldgen/            the seeded battlefield generator: terrain, fields,
@@ -178,9 +180,25 @@ times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
 off-screen, so it works when the window is hidden; frame times are only
 meaningful when the window is visible.
 
-`examples/tonemap_chart.rs` renders `.dream-loop/chart.json` through the
-demo's display transform, for calibrating it against Blender's AgX (see
+`examples/tonemap_chart.rs` renders `tools/tonemap_chart.json` through the
+demo's display transform, and `tools/tonemap_chart.py` renders it through
+Blender's AgX; comparing the two calibrated the demo's colour grading (see
 FDR-003).
+
+### Rendering the target frame
+
+The demo was matched against a path-traced frame of the same world:
+
+```sh
+cargo run --release --bin export_world -- .dream-loop/world
+TARGET_SIZE=1600x900 nice -n 10 blender -b --factory-startup \
+    -P tools/render_target.py -- .dream-loop/target.png 64
+```
+
+It renders on the CPU with six threads at low priority by default, and
+takes about two minutes at that size on an M2 Max. `TARGET_DEVICE=GPU`
+uses Metal, but a heavy scene on the GPU has hung the desktop, so it is
+opt-in.
 
 ### Exporting the battlefield
 
