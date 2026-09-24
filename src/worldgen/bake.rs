@@ -249,8 +249,8 @@ fn texel(w: &World, pal: &Palette, look: &Lookups, p: Vec2, seed: u32) -> Surfac
 
     // Tank tracks: two churned ruts a track-gauge apart.
     if let Some(hit) = look.tracks.nearest(p) {
-        let gauge = w.scatter.tracks[hit.owner as usize].gauge;
-        let rut = 1.0 - smoothstep(0.25, 0.55, (hit.dist - gauge * 0.5).abs());
+        let track = &w.scatter.tracks[hit.owner as usize];
+        let rut = rut_strength(hit.dist, hit.s, track.line.length(), track.gauge);
         s.colour = s.colour.lerp(pal.mud_wet * (0.9 + 0.2 * grain), rut * 0.75);
         s.rough -= rut * 0.3;
     }
@@ -481,6 +481,17 @@ pub fn mip_chain_rgba(level0: &[u8], size: usize, srgb: bool) -> (Vec<u8>, u32) 
     (out, levels)
 }
 
+/// How strongly a point `dist` from a track's centreline, `s` metres along
+/// it, lies in one of its two ruts. The ruts fade out over the last few
+/// metres of each end. A point beyond an end measures its distance to the
+/// end point, and without the fade the two ruts would join in a semicircle
+/// there, as if the tank had pivoted on one track.
+fn rut_strength(dist: f32, s: f32, length: f32, gauge: f32) -> f32 {
+    let across = 1.0 - smoothstep(0.25, 0.55, (dist - gauge * 0.5).abs());
+    let from_end = s.min(length - s);
+    across * smoothstep(0.0, 4.0, from_end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -514,5 +525,22 @@ mod tests {
     fn uv_maps_the_map_square_to_the_unit_square() {
         assert_eq!(Baked::uv(Vec2::new(-HALF, HALF)), Vec2::ZERO);
         assert_eq!(Baked::uv(Vec2::new(HALF, -HALF)), Vec2::ONE);
+    }
+
+    #[test]
+    fn ruts_run_a_gauge_apart_along_a_track() {
+        assert!(rut_strength(1.3, 50.0, 100.0, 2.6) > 0.99);
+        assert!(
+            rut_strength(0.0, 50.0, 100.0, 2.6) < 0.01,
+            "grass between the ruts"
+        );
+    }
+
+    #[test]
+    fn ruts_do_not_wrap_round_a_track_end() {
+        // Beyond either end the nearest point is the end point itself.
+        assert_eq!(rut_strength(1.3, 0.0, 100.0, 2.6), 0.0);
+        assert_eq!(rut_strength(1.3, 100.0, 100.0, 2.6), 0.0);
+        assert!(rut_strength(1.3, 2.0, 100.0, 2.6) < rut_strength(1.3, 10.0, 100.0, 2.6));
     }
 }

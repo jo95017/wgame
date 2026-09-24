@@ -3,6 +3,7 @@
 //! Generates the world in-process from the same seed as `export_world`, so
 //! it draws exactly what the Blender target renderer drew.
 
+pub mod camera;
 pub mod capture;
 pub mod convert;
 pub mod effects;
@@ -119,7 +120,11 @@ pub fn run(options: Options) -> AppExit {
         Startup,
         (spawn_root, (scene::setup, effects::setup)).chain(),
     )
-    .add_systems(Update, effects::face_camera);
+    .add_systems(Update, (camera::follow, effects::face_camera).chain());
+    // A capture shows the scenario's own view; nothing may move it.
+    if options.capture.is_none() {
+        app.add_systems(Update, camera::steer.before(camera::follow));
+    }
     if let Some(path) = options.capture {
         app.insert_resource(capture::Capture {
             path,

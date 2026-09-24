@@ -5,12 +5,13 @@
 //! y north, z up, metres). Blender quantities are converted with
 //! `blender_to_bevy()`, so values can be read across from the target script.
 
+use super::camera::{self, Rig};
 use super::capture::{CaptureTarget, render_target};
 use super::convert;
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::scenery::{self, Layer, foliage};
 use crate::worldgen::bake;
-use crate::worldgen::scenario::{Condition, Scenario};
+use crate::worldgen::scenario::Condition;
 use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::camera::Exposure;
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -56,17 +57,6 @@ pub fn color_grading() -> ColorGrading {
     grading.global.exposure = -0.2;
     grading.global.post_saturation = 1.18;
     grading
-}
-
-/// Camera placement for a scenario pose: `(position, looking direction)`.
-pub fn camera_pose(sc: &Scenario, focus_height: f32) -> (Vec3, Vec3) {
-    let c = sc.camera;
-    let fwd = Vec3::new(
-        c.yaw.cos() * c.pitch.cos(),
-        c.yaw.sin() * c.pitch.cos(),
-        -c.pitch.sin(),
-    );
-    (c.focus.extend(focus_height) - fwd * c.distance, fwd)
 }
 
 /// A vehicle's rotation on the map. The models face glTF `+Z` with `+Y` up;
@@ -225,7 +215,7 @@ pub fn setup(
     });
 
     // The scenario camera, with the target's haze as distance fog.
-    let (position, forward) = camera_pose(sc, world.height.at(sc.camera.focus));
+    let rig = Rig::new(sc.camera);
     commands
         .spawn((
             Camera3d::default(),
@@ -240,7 +230,8 @@ pub fn setup(
                 far: 5000.0,
                 ..default()
             }),
-            Transform::from_translation(position).looking_to(forward, Vec3::Z),
+            camera::placement(&rig.current, |p| world.height.at(p)),
+            rig,
             MapCamera,
             ChildOf(root),
         ))

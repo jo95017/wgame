@@ -147,8 +147,18 @@ cargo run --release -- --seed 7
 cargo run --release -- --capture out.png [--frames 120]
 ```
 
-The demo generates the world in-process and shows the scenario's opening
-moment from the scenario camera. `--capture` waits for every model to load,
+The demo generates the world in-process and opens on the scenario's
+opening moment, seen from the scenario camera.
+
+| Action | Keys | Mouse | Trackpad |
+|--------|------|-------|----------|
+| Pan | WASD, arrows | right-drag, window edge | two-finger click-drag, window edge |
+| Turn | Q / E | middle-drag | twist; Command + two-finger swipe across; Option + one-finger swipe across |
+| Tilt | R / F (R towards overhead) | middle-drag | Command + two-finger swipe up/down; Option + one-finger swipe up/down |
+| Zoom | | wheel | two-finger scroll, pinch |
+
+The camera eases towards each move, stays above the ground, and keeps its
+focus on the map. `--capture` waits for every model to load,
 times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
 off-screen, so it works when the window is hidden; frame times are only
 meaningful when the window is visible.
