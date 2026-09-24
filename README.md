@@ -169,6 +169,8 @@ focus on the map.
 | Deselect | Escape |
 | Move | click the ground: the selection drives there in formation, and a ring briefly marks the point clicked |
 | Add a waypoint | Shift-click the ground: the new leg starts where the current orders end |
+| Engage a target | with vehicles selected, click an enemy: they fire at it in preference whenever they can see and reach it |
+| Hold fire | H: the selection stays silent until an enemy comes within 250 m (an ambush); H again to fire at will |
 | See where vehicles are going | select them: each moving one shows its route and destination |
 | Spot every vehicle | Tab toggles markers over them: blue British, red German, grey burnt out; a hollow ring marks the Typhoon |
 | Pause | Space or P |
@@ -177,7 +179,9 @@ focus on the map.
 
 Each vehicle finds its own route: tanks cross fields and, as a last resort,
 hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on
-them. A goal out of reach is approached as closely as the vehicle can get.
+them. Routes steer clear of the enemy guns that could destroy the vehicle,
+most of all close in: a lorry gives a German machine gun a wide berth, a
+tank does not. A goal out of reach is approached as closely as the vehicle can get.
 Burning and burnt-out vehicles do not move.
 
 The battle runs by itself. Every armed vehicle fires at the nearest enemy it
@@ -191,7 +195,8 @@ front, so a head-on duel takes several hits and a flank or rear shot
 usually decides it. A destroyed vehicle brews up in a fireball and burns
 for a minute under a pillar of black smoke, then smokes on as a wreck. The
 Firefly's 17-pounder is the surer tank killer; the machine gun only
-threatens soft vehicles. These are game values, not historical data.
+threatens soft vehicles. The Firefly's turret traverses onto its target
+before it fires. These are game values, not historical data.
 
 A Typhoon flies sorties from the British rear: in at height, diving on a
 German vehicle (tanks first), eight RP-3 rockets in pairs, then home and
@@ -208,7 +213,9 @@ A capture shows the target's frozen battle moment instead of a live
 battle. `--live` captures a running battle instead, after `--after`
 seconds of game time, optionally at `--speed` and with `--follow-air`
 keeping the camera on the Typhoon: for example
-`cargo run --release -- --capture out.png --live --after 90 --speed 8`. `--capture` waits for every model to load,
+`cargo run --release -- --capture out.png --live --after 90 --speed 8`.
+`--view X,Y,DISTANCE` starts the camera on a map point instead of the
+scenario's view. `--capture` waits for every model to load,
 times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
 off-screen, so it works when the window is hidden; frame times are only
 meaningful when the window is visible.
