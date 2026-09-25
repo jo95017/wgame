@@ -45,6 +45,18 @@ impl VehicleType {
         }
     }
 
+    /// A short name, for tight spaces.
+    pub fn short_name(self) -> &'static str {
+        match self {
+            VehicleType::Firefly => "Firefly",
+            VehicleType::Jeep => "Jeep",
+            VehicleType::Bedford => "Bedford",
+            VehicleType::PanzerIv => "Panzer IV",
+            VehicleType::Sdkfz251 => "251",
+            VehicleType::Typhoon => "Typhoon",
+        }
+    }
+
     pub fn mobility(self) -> Mobility {
         match self {
             VehicleType::Firefly | VehicleType::PanzerIv => Mobility::Tracked,

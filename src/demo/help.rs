@@ -18,6 +18,10 @@ pub const CONTROLS: &[(&str, &str)] = &[
     ),
     ("Move", "click the ground; Shift-click adds a waypoint"),
     ("Engage", "with vehicles selected, click an enemy"),
+    (
+        "Group",
+        "Cmd (or Ctrl) + 1-9 makes one; 1-9 selects it, twice centres it",
+    ),
     ("Hold fire", "H: silent until the enemy is within 250 m"),
     ("Spot vehicles", "Tab"),
     ("Fog of war", "V"),

@@ -170,6 +170,7 @@ focus on the map.
 | Move | click the ground: the selection drives there in formation, and a ring briefly marks the point clicked |
 | Add a waypoint | Shift-click the ground: the new leg starts where the current orders end |
 | Engage a target | with vehicles selected, click an enemy: they fire at it in preference whenever they can see and reach it |
+| Control groups | Cmd (or Ctrl) + 1-9 makes the selection a group; 1-9 selects it again, pressed twice it centres the camera on it; a strip at the bottom lists the groups |
 | Hold fire | H: the selection stays silent until an enemy comes within 250 m (an ambush); H again to fire at will |
 | See where vehicles are going | select them: each moving one shows its route and destination |
 | Spot every vehicle | Tab toggles markers over them: blue British, red German, grey burnt out; a hollow ring marks the Typhoon |
@@ -180,7 +181,8 @@ focus on the map.
 | See all the controls | ? or F1 |
 | Fog of war | V toggles it |
 
-Each vehicle finds its own route: tanks cross fields and, as a last resort,
+Vehicles given an order together keep to the pace of the slowest, so a
+group arrives together. Each vehicle finds its own route: tanks cross fields and, as a last resort,
 hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on
 them. Routes steer clear of the enemy guns that could destroy the vehicle,
 most of all close in: a lorry gives a German machine gun a wide berth, a

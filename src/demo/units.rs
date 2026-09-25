@@ -59,6 +59,9 @@ pub struct Motion {
     /// Where each ordered leg ends, in order: the destination and any
     /// waypoints set on the way. Each is also a point of `path`.
     pub legs: Vec<Vec2>,
+    /// A top speed shared with the vehicles ordered alongside it, so a
+    /// group keeps together; none when ordered alone. m/s.
+    pub pace: Option<f32>,
 }
 
 impl Motion {
@@ -69,6 +72,7 @@ impl Motion {
             speed: 0.0,
             path: Vec::new(),
             legs: Vec::new(),
+            pace: None,
         }
     }
 
@@ -154,6 +158,18 @@ pub fn handling(kind: VehicleType) -> Handling {
     }
 }
 
+/// The pace for vehicles ordered together: the slowest one's road speed,
+/// so they arrive together. A vehicle on its own sets its own.
+pub fn pace_for(kinds: &[VehicleType]) -> Option<f32> {
+    if kinds.len() < 2 {
+        return None;
+    }
+    kinds
+        .iter()
+        .map(|&k| handling(k).road_speed)
+        .reduce(f32::min)
+}
+
 /// Wraps an angle into [-pi, pi).
 fn wrap(a: f32) -> f32 {
     (a + PI).rem_euclid(TAU) - PI
@@ -210,6 +226,10 @@ pub fn step(m: &mut Motion, h: &Handling, ground_factor: f32, dt: f32) {
     let alignment = error.cos().max(0.0).powi(2);
     let floor: f32 = if h.turn_radius > 0.0 { 1.5 } else { 0.0 };
     let mut wanted = (h.road_speed * ground_factor * alignment).max(floor.min(h.road_speed));
+    // Keep to the group's pace.
+    if let Some(pace) = m.pace {
+        wanted = wanted.min(pace);
+    }
     // Brake in time to stop at the end.
     wanted = wanted.min((2.0 * h.brake * remaining(m.pos, &m.path)).sqrt());
     m.speed = if wanted > m.speed {
@@ -526,5 +546,26 @@ mod tests {
         assert_eq!(yield_speed(Vec2::ZERO, 0.0, 3.0, &halted), None);
         let head_on = [(Vec2::new(10.0, 0.0), 3.0, 4.0, std::f32::consts::PI)];
         assert_eq!(yield_speed(Vec2::ZERO, 0.0, 3.0, &head_on), None);
+    }
+
+    #[test]
+    fn a_group_keeps_to_its_slowest_members_pace() {
+        use VehicleType::*;
+        assert_eq!(pace_for(&[Jeep]), None);
+        assert_eq!(
+            pace_for(&[Jeep, PanzerIv]),
+            Some(handling(PanzerIv).road_speed)
+        );
+        let h = handling(Jeep);
+        let mut m = start(vec![Vec2::new(2000.0, 0.0)]);
+        m.pace = Some(5.0);
+        for _ in 0..60 * 20 {
+            step(&mut m, &h, 1.0, 1.0 / 60.0);
+        }
+        assert!(
+            m.speed <= 5.0 + 1e-4,
+            "the Jeep outran its group: {}",
+            m.speed
+        );
     }
 }

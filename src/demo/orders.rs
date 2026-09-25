@@ -20,7 +20,7 @@ use super::combat::{Gun, danger, threatens, weapon};
 use super::fog::Concealed;
 use super::minimap::BlocksPointer;
 use super::news::News;
-use super::units::{Motion, Vehicle};
+use super::units::{Motion, Vehicle, pace_for};
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::worldgen::NAV_CELL;
 use crate::worldgen::scenario::{Condition, VehicleType};
@@ -283,6 +283,7 @@ fn select_and_order(
             .total_cmp(&(from(&b.1) - centroid).dot(right))
     });
     let slots = formation(goal, facing, group.len());
+    let pace = pace_for(&group.iter().map(|(v, _)| v.kind).collect::<Vec<_>>());
     let world = &battlefield.world;
     for ((vehicle, motion), slot) in group.iter_mut().zip(slots) {
         // Steer clear of the enemy guns that could destroy this vehicle.
@@ -307,6 +308,7 @@ fn select_and_order(
                     path.remove(0);
                 }
                 motion.order(path, queue);
+                motion.pace = pace;
             }
             None => warn!("no route for {:?} to {slot}", vehicle.kind),
         }

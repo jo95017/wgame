@@ -12,6 +12,7 @@ pub mod combat;
 pub mod convert;
 pub mod effects;
 pub mod fog;
+pub mod groups;
 pub mod help;
 pub mod minimap;
 pub mod news;
@@ -249,6 +250,7 @@ pub fn run(options: Options) -> AppExit {
                 card::plugin,
                 clock::plugin,
                 help::plugin,
+                groups::plugin,
             ))
             .add_systems(Update, air::toggle_follow);
     }

@@ -19,7 +19,9 @@ historical data.
   inside the map.
 - **Orders** (`demo/orders.rs`): click to select, Shift-click to add or
   remove, click the ground to move in formation, Shift-click to add
-  waypoints, click an enemy to engage it, H to hold fire. A ring marks the
+  waypoints, click an enemy to engage it, H to hold fire. Control groups
+  (Cmd or Ctrl + 1-9 to make, 1-9 to select, twice to centre) are listed
+  along the bottom; vehicles ordered together keep the slowest one's pace. A ring marks the
   point clicked; selected vehicles show their routes.
 - **Driving** (`demo/units.rs`): A* routes over the nav grid with turn-rate
   limits, turning circles for wheeled vehicles, slowing for tight turns and
