@@ -32,3 +32,6 @@ reference/
 
 # Rust build output
 /target/
+
+# macOS screenshots dropped in the repository root while testing
+/Screenshot *.png

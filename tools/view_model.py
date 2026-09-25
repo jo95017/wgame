@@ -37,7 +37,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GLTF_DIR = PROJECT_ROOT / "assets" / "gltf"
 sys.path.insert(0, str(PROJECT_ROOT / "assets" / "src"))
 
-from wgame_assets import registry  # noqa: E402
+from wgame_assets import registry
 
 # Imports the file into an empty scene and frames it. Kept as an expression
 # rather than a script file so the viewer stays a single self-contained tool.

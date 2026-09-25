@@ -2,6 +2,7 @@
 
 **Date:** 2026-09-22
 **Superseded in part by:** [ADR-007](ADR-007-plus-x-is-port.md). The `+X` row's "right" is wrong; `+X` is the vehicle's left.
+**Verified in Bevy, 2026-09-25:** loaded as they are, with no coordinate conversion, the models face glTF +Z with +Y up in Bevy 0.19.1. The battle demo turns +Z to each vehicle's heading (`demo::scene::vehicle_rotation`), checked by the test `vehicles_face_their_heading_and_stand_up` and in captures. `convert_coordinates` was not used, so what it does to these models is still unverified.
 
 ## Context
 

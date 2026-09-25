@@ -32,8 +32,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PREVIEW_DIR = PROJECT_ROOT / "assets" / "previews"
 sys.path.insert(0, str(PROJECT_ROOT / "assets" / "src"))
 
-from wgame_assets import registry  # noqa: E402
-from wgame_assets.core import palette  # noqa: E402
+from wgame_assets import registry
+from wgame_assets.core import palette
 
 MAGNIFICATION = 6
 GUTTER = 18

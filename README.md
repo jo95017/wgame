@@ -322,13 +322,13 @@ its own up axis to traverse, and the gun, cupola and counterweight follow.
 See [ADR-006](docs/adr/ADR-006-vehicles-export-as-a-node-hierarchy.md).
 
 **Orientation.** Vehicles face **glTF +Z**, which is the forward axis in the
-glTF specification. Bevy's forward is **-Z**, and `bevy_gltf`'s
-`convert_coordinates` setting governs whether that conversion is applied. With
-it enabled the vehicles face Bevy forward correctly; without it they face
-backwards and need a 180-degree yaw. This is documented from Bevy's
-documentation and **has not been verified by running Bevy**, since this
-repository has no Bevy project yet. Confirm it and update
-[ADR-002](docs/adr/ADR-002-build-frame-and-axis-convention.md).
+glTF specification, with +Y up and +X to port. Bevy's own forward is **-Z**.
+The battle demo loads the models as they are, with no coordinate conversion,
+and turns +Z to each vehicle's heading (`demo::scene::vehicle_rotation`);
+that is verified by test and in captures (see
+[ADR-002](docs/adr/ADR-002-build-frame-and-axis-convention.md)). `bevy_gltf`'s
+`convert_coordinates` setting would apply the conversion to Bevy's forward
+instead; that route has not been tried.
 
 **Lighting.** The sprites bake a specific sun, recorded in every manifest:
 52 degrees elevation, 135 degrees azimuth, slightly warm. Match it in the
