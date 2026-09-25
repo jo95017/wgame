@@ -20,6 +20,7 @@ pub const CONTROLS: &[(&str, &str)] = &[
     ("Engage", "with vehicles selected, click an enemy"),
     ("Hold fire", "H: silent until the enemy is within 250 m"),
     ("Spot vehicles", "Tab"),
+    ("Fog of war", "V"),
     ("Follow the Typhoon", "T"),
     ("Pause", "Space or P"),
     ("Game speed", "[ and ]"),

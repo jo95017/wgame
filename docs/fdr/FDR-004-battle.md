@@ -44,7 +44,8 @@ historical data.
   British vehicle or the Typhoon sees them (900 m, line of sight) and for
   8 s after; firing reveals the shooter; burning and wrecked vehicles stay
   shown. Hidden vehicles are also left off the markers, minimap and
-  picking. F toggles it. It is the player's view only.
+  picking. V toggles it (F is the camera's tilt). It is the player's view
+  only.
 - **Interface**: the vehicle card, Tab spotting markers, a news feed,
   game speed (Space/P pause, `[` `]` speed), a minimap (north up, click to
   jump; interface panels that take the pointer block orders beneath them)

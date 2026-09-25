@@ -1,7 +1,7 @@
 //! Fog of war: the player, commanding the British, sees a German vehicle
 //! only while a live British vehicle or the Typhoon can see it, and for a
 //! few seconds after. Firing gives a vehicle away. Burning and burnt-out
-//! vehicles stay in view, their smoke plain to all. F toggles the fog.
+//! vehicles stay in view, their smoke plain to all. V toggles the fog.
 //! The Germans are not blinded; this is the player's view only.
 
 use super::Battlefield;
@@ -61,16 +61,14 @@ pub fn shown(condition: Condition, since_seen: Option<f32>) -> bool {
 }
 
 fn toggle(keys: Res<ButtonInput<KeyCode>>, mut fog: ResMut<Fog>, mut news: MessageWriter<News>) {
-    if keys.just_pressed(KeyCode::KeyF)
-        && !keys.pressed(KeyCode::SuperLeft)
-        && !keys.pressed(KeyCode::SuperRight)
-    {
+    // V for visibility: F is taken by the camera's tilt.
+    if keys.just_pressed(KeyCode::KeyV) {
         fog.on = !fog.on;
         news.write(News(
             if fog.on {
-                "Fog of war on (F)"
+                "Fog of war on (V)"
             } else {
-                "Fog of war off (F)"
+                "Fog of war off (V)"
             }
             .to_string(),
         ));
