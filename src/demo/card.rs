@@ -8,6 +8,7 @@
 
 use super::MapCamera;
 use super::combat::Gun;
+use super::force::{MemberOf, Unit};
 use super::orders::{Pointer, Selected};
 use super::spotting::colour;
 use super::units::{Motion, Vehicle, side, status};
@@ -188,6 +189,9 @@ fn show(
     spots: Query<&GlobalTransform, With<Vehicle>>,
     assets: Res<AssetServer>,
     vehicles: Query<(&Vehicle, &Motion, Option<&Gun>)>,
+    // The unit each vehicle belongs to, for its name.
+    units: Query<&Unit>,
+    membership: Query<&MemberOf>,
     selected: Query<Entity, With<Selected>>,
     mut nodes: Query<&mut Node>,
     mut images: Query<&mut ImageNode>,
@@ -254,10 +258,16 @@ fn show(
             });
         }
     }
-    let side = side(vehicle.faction);
+    let unit = entity
+        .and_then(|e| membership.get(e).ok())
+        .and_then(|m| units.get(m.0).ok());
+    let side = match unit {
+        Some(u) => format!("{}, {}", side(vehicle.faction), u.name),
+        None => side(vehicle.faction).to_string(),
+    };
     for (part, words, tint) in [
         (card.name, vehicle.kind.name().to_string(), None),
-        (card.side, side.to_string(), Some(colour(vehicle))),
+        (card.side, side, Some(colour(vehicle))),
         (card.doing, doing(vehicle, motion, gun, &vehicles), None),
     ] {
         if let Ok((mut text, mut text_colour)) = texts.get_mut(part) {
