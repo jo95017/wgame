@@ -1,15 +1,14 @@
 //! Pointing, selecting and ordering vehicles.
 //!
-//! Shift-clicking the ground adds a waypoint after the current orders, and
-//! routes steer clear of enemy guns that could destroy the vehicle. With
-//! vehicles selected, clicking an enemy orders them to engage it; H makes
-//! them hold their fire until the enemy is close.
-//! Clicking a vehicle selects it (Shift-click adds
-//! or removes), marking it with a ring; Escape clears the selection.
-//! Clicking the ground sends the selected vehicles there, each along its
-//! own route, spread in a small formation around the point clicked. A ring
-//! briefly marks the point clicked, and each selected vehicle on the move
-//! shows its remaining route and destination.
+//! Clicking a vehicle selects its unit's live vehicles; Shift-click adds or
+//! removes one vehicle; Escape clears. Selected vehicles are ringed. With
+//! vehicles selected, clicking the ground sends them there, spread in a
+//! small formation round the point clicked, and Shift-clicking adds a
+//! waypoint after their current orders; routes steer clear of enemy guns
+//! that could destroy them, and vehicles sent together keep to the slowest
+//! one's pace. Clicking an enemy orders them to engage it; H makes them
+//! hold their fire until the enemy is close. A ring briefly marks the point
+//! clicked, and each selected vehicle on the move shows its remaining route.
 //!
 //! Vehicles are picked on screen, as the one nearest the pointer within a
 //! few pixels, which keeps small, distant vehicles easy to hit. The ground
@@ -18,6 +17,7 @@
 
 use super::combat::{Gun, danger, threatens, weapon};
 use super::fog::Concealed;
+use super::force::MemberOf;
 use super::minimap::BlocksPointer;
 use super::news::News;
 use super::units::{Motion, Vehicle, pace_for};
@@ -194,6 +194,7 @@ fn select_and_order(
     mut marks: ResMut<ClickMarks>,
     mut news: MessageWriter<News>,
     panels: Query<&RelativeCursorPosition, With<BlocksPointer>>,
+    units: Query<&MemberOf>,
 ) {
     if keys.just_pressed(KeyCode::Escape) {
         for e in &selected {
@@ -251,10 +252,24 @@ fn select_and_order(
                 commands.entity(hit).insert(Selected);
             }
         } else {
-            for e in selected.iter().filter(|&e| e != hit) {
+            // A click takes the vehicle's whole unit, its live vehicles.
+            let unit = units.get(hit).ok().map(|m| m.0);
+            let chosen: Vec<Entity> = match unit {
+                Some(u) if clicked.condition == Condition::Active => everyone
+                    .iter()
+                    .filter(|(e, v, _)| {
+                        v.condition == Condition::Active && units.get(*e).is_ok_and(|m| m.0 == u)
+                    })
+                    .map(|(e, _, _)| *e)
+                    .collect(),
+                _ => vec![hit],
+            };
+            for e in selected.iter().filter(|e| !chosen.contains(e)) {
                 commands.entity(e).remove::<Selected>();
             }
-            commands.entity(hit).insert(Selected);
+            for &e in &chosen {
+                commands.entity(e).insert(Selected);
+            }
         }
         return;
     }

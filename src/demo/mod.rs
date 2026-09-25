@@ -13,13 +13,13 @@ pub mod convert;
 pub mod effects;
 pub mod fog;
 pub mod force;
-pub mod groups;
 pub mod help;
 pub mod minimap;
 pub mod news;
 pub mod objective;
 pub mod orders;
 pub mod reinforce;
+pub mod roster;
 pub mod scene;
 pub mod spotting;
 pub mod units;
@@ -239,6 +239,7 @@ pub fn run(options: Options) -> AppExit {
             minimap::plugin,
             fog::plugin,
             force::plugin,
+            roster::plugin,
         ))
         .add_systems(Update, scene::char_burnt);
     }
@@ -252,7 +253,6 @@ pub fn run(options: Options) -> AppExit {
                 card::plugin,
                 clock::plugin,
                 help::plugin,
-                groups::plugin,
             ))
             .add_systems(Update, air::toggle_follow);
     }

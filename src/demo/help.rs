@@ -14,13 +14,13 @@ pub const CONTROLS: &[(&str, &str)] = &[
     ("Zoom", "wheel, two-finger scroll, pinch"),
     (
         "Select",
-        "click a vehicle; Shift-click adds or removes; Escape clears",
+        "click a vehicle for its unit; Shift-click adds or removes one; Escape clears",
     ),
     ("Move", "click the ground; Shift-click adds a waypoint"),
     ("Engage", "with vehicles selected, click an enemy"),
     (
-        "Group",
-        "Cmd (or Ctrl) + 1-9 makes one; 1-9 selects it, twice centres it",
+        "Units",
+        "click one in the list at the right, or press 1-9; twice centres it",
     ),
     ("Hold fire", "H: silent until the enemy is within 250 m"),
     ("Spot vehicles", "Tab"),
