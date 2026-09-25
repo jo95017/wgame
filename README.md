@@ -3,9 +3,11 @@
 A WW2 wargame. This repository currently contains the **vehicle graphics
 assets** and the pipeline that builds them, and the start of a battlefield
 demo: a seeded **Normandy world generator** in Rust
-([FDR-002](docs/fdr/FDR-002-world-generator.md)) and a live **Bevy scene**
-of it ([FDR-003](docs/fdr/FDR-003-battlefield-scene.md)). There is no
-playable game yet: the scene is static, seen from one camera.
+([FDR-002](docs/fdr/FDR-002-world-generator.md)), a live **Bevy scene** of
+it ([FDR-003](docs/fdr/FDR-003-battlefield-scene.md)) and a playable
+**battle** on it ([FDR-004](docs/fdr/FDR-004-battle.md)): command British
+tank troops against a German-held village, with air strikes,
+reinforcements and fog of war. Infantry and artillery are still to come.
 
 ## Overview
 
@@ -339,10 +341,11 @@ same pixel size makes a Jeep the size of a Sherman.
 ## Status
 
 On branch `demo/battlefield`, unmerged. All six vehicles build and
-validate; 158 Python tests pass. The world generator, scenery meshes and a
-static Bevy scene of the battlefield are built, with 55 Rust tests passing.
-The scene scores 6.5/10 against its Blender target frame; camera control,
-movement and combat are next. Work is tracked in git-bug — see
+validate; 158 Python tests pass. The world generator, the battlefield scene
+and a playable battle are built, with 119 Rust tests passing. The scene
+scored 6.5/10 against its Blender target frame when that work paused.
+Artillery, infantry and support weapons are next, each filed in git-bug
+for design first. Work is tracked in git-bug — see
 [the git-bug workflow](docs/git-bug-workflow.md).
 
 An accuracy pass is **done** for the shapes. The governing rule for it came out of

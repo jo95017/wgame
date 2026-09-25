@@ -1,7 +1,7 @@
 # FDR-004: The battle
 
 **Status:** Active
-**Last reviewed:** 2026-09-24
+**Last reviewed:** 2026-09-25
 
 ## Overview
 

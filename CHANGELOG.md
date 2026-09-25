@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-09-25
+
+### Added
+
+- **Units** (see [FDR-004](docs/fdr/FDR-004-battle.md)): vehicles are
+  organised into named units at the start and arrive as units; clicking a
+  vehicle selects its unit; a roster at the right lists the British units
+  with live strength (click or 1-9 to select, twice to centre); a unit sent
+  somewhere moves in column along one route and fans out to its formation.
+  The unit is named on the vehicle card.
+- **Fog of war**: German vehicles are shown only while British vehicles or
+  the Typhoon can see them, and briefly after; firing gives a gun away.
+- **An objective**: take the German-held village by holding it
+  uncontested for 45 s; the Germans move up to defend it.
+- **A minimap** (click to move the camera) and a **controls panel** (`?`).
+- **Vehicles no longer drive through each other**: columns queue behind
+  slower vehicles going the same way, and overlaps are pushed apart.
+
+### Changed
+
+- The fog of war toggle is V; F tilts the camera.
+- Player-made control groups (briefly Cmd + 1-9) are replaced by units.
+
 ## 2026-09-24
 
 ### Added
@@ -12,11 +35,6 @@
   reinforcements by road; a vehicle card, Tab spotting markers, a news
   feed, pause and game speed. `--live`, `--after`, `--speed`,
   `--follow-air` and `--view` capture a running battle.
-
-### Fixed
-
-- Tank ruts no longer join in a semicircle past the end of a track.
-
 - **Live battlefield scene in Bevy** (`src/demo`): the generated world with
   its baked ground, instanced foliage, vehicles, sun, sky, haze and the frozen
   battle moment (tracers, muzzle flashes, rockets, fire and a smoke pillar),
@@ -25,7 +43,6 @@
 - **`--capture`**, which renders the scene off-screen, times it and saves a
   screenshot, and `examples/tonemap_chart.rs` for calibrating the tone
   mapping against Blender.
-
 - **Normandy world generator** (Rust, `src/worldgen`): a seeded 1.5 km map of
   bocage fields and hedgerows, streams, roads, bridges and villages, with
   scattered trees, craters and rubble, an opening scenario and a baked ground
@@ -35,6 +52,10 @@
   foliage instance table for an offline renderer. Foliage is eight crown
   prototypes placed ~79k times: 3.5 MB, where a merged mesh was 167 MB and
   6.3M triangles.
+
+### Fixed
+
+- Tank ruts no longer join in a semicircle past the end of a track.
 
 ## 2026-09-23, evening
 

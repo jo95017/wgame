@@ -87,3 +87,50 @@ vehicle and the engine must honour it to keep one shared ground scale.
 
 **Pivot** — where the vehicle's ground origin falls inside its cell. Always the
 exact centre, by construction.
+
+## Battle demo
+
+**Map coordinates** — metres, `x` east, `y` north, `z` up, origin at the
+map centre. Everything in the demo is placed in them, under one map root
+rotated into Bevy's `y`-up frame.
+
+**Target frame** — the path-traced Blender render (`tools/render_target.py`)
+that the live scene was matched against in the dream-loop rounds.
+
+**Frozen moment** — the scenario's single mid-battle instant (tracers,
+flashes, rockets) that the target frame shows; captures without `--live`
+show it, the live game does not.
+
+**Live capture** — a screenshot of a running battle taken off-screen at a
+chosen game time (`--capture --live --after`), for checking behaviour
+without a person watching.
+
+**Unit** — a named group of vehicles of one side and kind: a British
+**troop** of up to four tanks (four troops to a squadron), a German
+**Zug** of tanks or half-tracks (three to a Kompanie), or a **section** of
+Jeeps or lorries. Names follow those structures but no real regiment.
+
+**Roster** — the list of British units at the right of the screen.
+
+**Column** — how a group sent together moves: along one route behind its
+**leader**, the member furthest forward, fanning out to its formation at
+the end.
+
+**Pace** — the top speed shared by vehicles ordered together: the slowest
+one's road speed.
+
+**Face** — the front, side or rear of a vehicle a shot strikes, judged
+from the target's heading; kill chance depends on it.
+
+**Engage** — an order to fire at one enemy in preference, given by
+clicking it with vehicles selected. **Hold fire** keeps a unit silent until
+an enemy is within 250 m.
+
+**Fog of war** — the player's view only: a German vehicle is **concealed**
+unless a British vehicle or the Typhoon can see it, or saw it or its gun in
+the last 8 seconds.
+
+**Objective** — the German-held village the British must take by holding
+it uncontested for 45 seconds.
+
+**Sortie** — one Typhoon attack: inbound, dive, rockets, pull-out, home.
