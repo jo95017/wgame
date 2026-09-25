@@ -2,6 +2,7 @@
 //! arrives by road at its own rear edge of the map and drives up to its
 //! side's position. British arrivals then wait for orders.
 
+use super::force::{Roll, form};
 use super::news::News;
 use super::orders::formation;
 use super::scene::spawn_vehicle;
@@ -37,14 +38,15 @@ pub fn plugin(app: &mut App) {
     .add_systems(Update, arrive);
 }
 
-/// The vehicles in a side's `wave`th group; the groups take turns.
+/// The vehicles in a side's `wave`th group, one unit of one kind; the
+/// kinds take turns.
 pub fn group(faction: Faction, wave: usize) -> Vec<VehicleType> {
     use VehicleType::*;
     match (faction, wave % 2) {
-        (Faction::British, 0) => vec![Firefly, Firefly, Jeep],
-        (Faction::British, _) => vec![Firefly, Bedford],
-        (Faction::German, 0) => vec![PanzerIv, Sdkfz251],
-        (Faction::German, _) => vec![PanzerIv, PanzerIv],
+        (Faction::British, 0) => vec![Firefly; 3],
+        (Faction::British, _) => vec![Bedford; 2],
+        (Faction::German, 0) => vec![PanzerIv; 2],
+        (Faction::German, _) => vec![Sdkfz251; 2],
     }
 }
 
@@ -126,6 +128,7 @@ fn arrive(
     root: Single<Entity, With<MapRoot>>,
     mut schedule: ResMut<Schedule>,
     mut news: MessageWriter<News>,
+    mut roll: ResMut<Roll>,
     vehicles: Query<&Vehicle>,
 ) {
     schedule.next_in -= time.delta_secs();
@@ -162,6 +165,7 @@ fn arrive(
         );
         let rally = sc.centroid(faction);
         let slots = formation(rally, rally - entry, kinds.len());
+        let mut members = Vec::new();
         for (k, (&kind, slot)) in kinds.iter().zip(slots).enumerate() {
             // In column behind the entry point, nearest the front first.
             let behind = entry - inwards * COLUMN_GAP * k as f32;
@@ -188,9 +192,11 @@ fn arrive(
                 motion.order(path, false);
                 commands.entity(entity).insert(motion);
             }
+            members.push(entity);
         }
+        let (_, name) = form(&mut commands, &mut roll, faction, kinds[0], &members);
         news.write(News(format!(
-            "{} reinforcements arriving from the {}: {}",
+            "{} reinforcements arriving from the {}: {name} ({})",
             side(faction),
             compass(rear),
             roll_call(&kinds)

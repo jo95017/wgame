@@ -12,6 +12,7 @@ pub mod combat;
 pub mod convert;
 pub mod effects;
 pub mod fog;
+pub mod force;
 pub mod groups;
 pub mod help;
 pub mod minimap;
@@ -237,6 +238,7 @@ pub fn run(options: Options) -> AppExit {
             objective::plugin,
             minimap::plugin,
             fog::plugin,
+            force::plugin,
         ))
         .add_systems(Update, scene::char_burnt);
     }
