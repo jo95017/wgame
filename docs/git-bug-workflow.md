@@ -16,6 +16,11 @@ identity under `refs/identities/…`. There is no server and no database file �
   resuming in a comment.
 - `closed` — finished, closed explicitly with `git-bug bug status close ID`.
 
+Before creating an issue, read the open issues in full (`git-bug bug -s
+open`, never through `head`) and search for the work (`git-bug bug "words"`).
+A truncated list once hid six existing sub-issues, and a duplicate set was
+filed.
+
 Every issue carries a concise title, the symptom or request, the context or
 reproduction, and the expected result, plus links to the commits and files that
 bear on it. A commit message may reference an issue; a commit never closes one
