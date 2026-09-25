@@ -4,9 +4,9 @@
 
 use super::force::{Roll, form};
 use super::news::News;
-use super::orders::formation;
+use super::orders::{formation, least_mobile, plan_column};
 use super::scene::spawn_vehicle;
-use super::units::{Motion, Vehicle, side};
+use super::units::{Motion, Vehicle, pace_for, side};
 use super::{Battlefield, MapRoot};
 use crate::worldgen::HALF;
 use crate::worldgen::geom::Polyline;
@@ -166,7 +166,8 @@ fn arrive(
         let rally = sc.centroid(faction);
         let slots = formation(rally, rally - entry, kinds.len());
         let mut members = Vec::new();
-        for (k, (&kind, slot)) in kinds.iter().zip(slots).enumerate() {
+        let mut starts = Vec::new();
+        for (k, &kind) in kinds.iter().enumerate() {
             // In column behind the entry point, nearest the front first.
             let behind = entry - inwards * COLUMN_GAP * k as f32;
             let at = world
@@ -178,7 +179,7 @@ fn arrive(
                 faction,
                 condition: Condition::Active,
             };
-            let entity = spawn_vehicle(
+            members.push(spawn_vehicle(
                 &mut commands,
                 &assets,
                 *root,
@@ -186,13 +187,21 @@ fn arrive(
                 vehicle,
                 at,
                 inwards.to_angle(),
-            );
-            if let Some(path) = world.nav.find_path(at, slot, kind.mobility(), &|_| 0.0) {
-                let mut motion = Motion::at_rest(at, inwards.to_angle());
+            ));
+            starts.push(at);
+        }
+        // Up to the side's position together, in column along one route.
+        let mobility = least_mobile(&kinds);
+        let route = |a: Vec2, b: Vec2| world.nav.find_path(a, b, mobility, &|_| 0.0);
+        let paths = plan_column(&starts, &slots, rally, route);
+        let pace = pace_for(&kinds);
+        for ((&entity, path), at) in members.iter().zip(paths).zip(&starts) {
+            if let Some(path) = path {
+                let mut motion = Motion::at_rest(*at, inwards.to_angle());
                 motion.order(path, false);
+                motion.pace = pace;
                 commands.entity(entity).insert(motion);
             }
-            members.push(entity);
         }
         let (_, name) = form(&mut commands, &mut roll, faction, kinds[0], &members);
         news.write(News(format!(

@@ -181,8 +181,14 @@ focus on the map.
 | See all the controls | ? or F1 |
 | Fog of war | V toggles it |
 
-Vehicles given an order together keep to the pace of the slowest, so a
-group arrives together. Each vehicle finds its own route: tanks cross fields and, as a last resort,
+Every vehicle belongs to a unit, named by the structures of the time but
+no real regiment: British tanks in troops ("1 Troop, B Squadron"),
+German tanks and half-tracks in platoons ("2. Zug, 5. Kompanie"), Jeeps
+and lorries in sections. Reinforcements arrive as the next unit. Vehicles
+sent together move as a column along one route, fit for the least mobile
+of them, behind the one furthest forward; at the end each turns off to its
+place in the formation. They keep to the slowest one's pace, so they
+arrive together. A vehicle sent alone finds its own route: tanks cross fields and, as a last resort,
 hedges; half-tracks, lorries and Jeeps need gates and roads and are faster on
 them. Routes steer clear of the enemy guns that could destroy the vehicle,
 most of all close in: a lorry gives a German machine gun a wide berth, a

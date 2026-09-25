@@ -23,6 +23,7 @@ use super::news::News;
 use super::units::{Motion, Vehicle, pace_for};
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::worldgen::NAV_CELL;
+use crate::worldgen::nav::Mobility;
 use crate::worldgen::scenario::{Condition, VehicleType};
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
@@ -298,25 +299,31 @@ fn select_and_order(
             .total_cmp(&(from(&b.1) - centroid).dot(right))
     });
     let slots = formation(goal, facing, group.len());
-    let pace = pace_for(&group.iter().map(|(v, _)| v.kind).collect::<Vec<_>>());
+    let kinds: Vec<VehicleType> = group.iter().map(|(v, _)| v.kind).collect();
+    let pace = pace_for(&kinds);
     let world = &battlefield.world;
-    for ((vehicle, motion), slot) in group.iter_mut().zip(slots) {
-        // Steer clear of the enemy guns that could destroy this vehicle.
-        let threats: Vec<(Vec2, f32)> = everyone
-            .iter()
-            .filter(|(_, v, _)| {
-                v.faction != vehicle.faction
-                    && v.condition == Condition::Active
-                    && threatens(v.kind, vehicle.kind)
-            })
-            .filter_map(|(_, v, p)| weapon(v.kind).map(|w| (*p, w.range)))
-            .collect();
-        let start = from(motion);
-        match world
+    // One route for the whole group: fit for its least mobile vehicle, and
+    // clear of the enemy guns that could destroy any of them.
+    let mobility = least_mobile(&kinds);
+    let faction = group[0].0.faction;
+    let threats: Vec<(Vec2, f32)> = everyone
+        .iter()
+        .filter(|(_, v, _)| {
+            v.faction != faction
+                && v.condition == Condition::Active
+                && kinds.iter().any(|&k| threatens(v.kind, k))
+        })
+        .filter_map(|(_, v, p)| weapon(v.kind).map(|w| (*p, w.range)))
+        .collect();
+    let route = |a: Vec2, b: Vec2| {
+        world
             .nav
-            .find_path(start, slot, vehicle.kind.mobility(), &|p| {
-                danger(p, &threats)
-            }) {
+            .find_path(a, b, mobility, &|p| danger(p, &threats))
+    };
+    let starts: Vec<Vec2> = group.iter().map(|(_, m)| from(m)).collect();
+    let paths = plan_column(&starts, &slots, goal, route);
+    for (((vehicle, motion), path), start) in group.iter_mut().zip(paths).zip(starts) {
+        match path {
             Some(mut path) => {
                 // The first waypoint is the cell the leg starts in.
                 if path.len() > 1 && path[0].distance(start) < NAV_CELL * 1.5 {
@@ -325,9 +332,89 @@ fn select_and_order(
                 motion.order(path, queue);
                 motion.pace = pace;
             }
-            None => warn!("no route for {:?} to {slot}", vehicle.kind),
+            None => warn!("no route for {:?} to {goal}", vehicle.kind),
         }
     }
+}
+
+/// The mobility a group can all manage: wheels if any vehicle has them,
+/// then half-tracks, else tracks.
+pub fn least_mobile(kinds: &[VehicleType]) -> Mobility {
+    let all: Vec<Mobility> = kinds.iter().map(|k| k.mobility()).collect();
+    if all.contains(&Mobility::Wheeled) {
+        Mobility::Wheeled
+    } else if all.contains(&Mobility::HalfTracked) {
+        Mobility::HalfTracked
+    } else {
+        Mobility::Tracked
+    }
+}
+
+/// Paths for a group sent to `goal` together: in column along one route.
+/// The vehicle furthest forward leads along the route to the goal; the
+/// rest make their way to its start, follow it, and at its end each turns
+/// off to its own slot, the leader to the first. A single vehicle, or a
+/// group with no route, goes straight to its slot. `route(a, b)` finds a
+/// way from `a` to `b`.
+pub fn plan_column(
+    starts: &[Vec2],
+    slots: &[Vec2],
+    goal: Vec2,
+    route: impl Fn(Vec2, Vec2) -> Option<Vec<Vec2>>,
+) -> Vec<Option<Vec<Vec2>>> {
+    let alone = || {
+        starts
+            .iter()
+            .zip(slots)
+            .map(|(&s, &slot)| route(s, slot))
+            .collect()
+    };
+    if starts.len() < 2 {
+        return alone();
+    }
+    let centre = starts.iter().sum::<Vec2>() / starts.len() as f32;
+    let ahead = (goal - centre).normalize_or(Vec2::X);
+    let leader = (0..starts.len())
+        .max_by(|&a, &b| {
+            (starts[a] - centre)
+                .dot(ahead)
+                .total_cmp(&(starts[b] - centre).dot(ahead))
+        })
+        .unwrap_or(0);
+    let Some(trunk) = route(starts[leader], goal).filter(|t| t.len() >= 2) else {
+        return alone();
+    };
+    let joint = trunk[0];
+    let fork = trunk[trunk.len() - 2];
+    // Slots in the order vehicles reach the column: the leader first, then
+    // whoever is nearest where it starts.
+    let mut order: Vec<usize> = (0..starts.len()).collect();
+    order.sort_by(|&a, &b| {
+        let key = |i: usize| {
+            if i == leader {
+                -1.0
+            } else {
+                starts[i].distance(joint)
+            }
+        };
+        key(a).total_cmp(&key(b))
+    });
+    let mut paths = vec![None; starts.len()];
+    for (rank, &i) in order.iter().enumerate() {
+        let slot = slots[rank];
+        let mut path = if i == leader {
+            vec![starts[i]]
+        } else {
+            route(starts[i], joint).unwrap_or_else(|| vec![starts[i], joint])
+        };
+        path.extend_from_slice(&trunk[1..trunk.len() - 1]);
+        match route(fork, slot) {
+            Some(branch) => path.extend(branch.into_iter().skip(1)),
+            None => path.push(slot),
+        }
+        paths[i] = Some(path);
+    }
+    paths
 }
 
 /// Samples the ground along a route every few metres, just above it, so the
@@ -496,5 +583,63 @@ mod tests {
             line.windows(2)
                 .all(|w| w[0].truncate().distance(w[1].truncate()) <= 6.0 + 1e-3)
         );
+    }
+
+    #[test]
+    fn a_group_follows_one_route_in_column_and_fans_out_at_the_end() {
+        let straight = |a: Vec2, b: Vec2| Some(vec![a, a.lerp(b, 0.5), b]);
+        let starts = [
+            Vec2::new(0.0, 0.0),
+            Vec2::new(0.0, 20.0),
+            Vec2::new(5.0, -15.0),
+        ];
+        let goal = Vec2::new(400.0, 0.0);
+        let slots = formation(goal, goal - Vec2::ZERO, 3);
+        let paths: Vec<Vec<Vec2>> = plan_column(&starts, &slots, goal, straight)
+            .into_iter()
+            .map(Option::unwrap)
+            .collect();
+        // The one furthest forward leads; everyone passes the route's middle.
+        let mid = starts[2].lerp(goal, 0.5);
+        for p in &paths {
+            assert!(
+                p.iter().any(|q| q.distance(mid) < 1e-3),
+                "left the column: {p:?}"
+            );
+        }
+        // Each ends on its own slot, the leader on the first.
+        assert_eq!(*paths[2].last().unwrap(), slots[0]);
+        let ends: Vec<Vec2> = paths.iter().map(|p| *p.last().unwrap()).collect();
+        for s in &slots {
+            assert!(ends.contains(s));
+        }
+    }
+
+    #[test]
+    fn a_group_no_route_serves_goes_each_its_own_way() {
+        let nowhere = |_: Vec2, _: Vec2| None;
+        assert!(
+            plan_column(
+                &[Vec2::ZERO, Vec2::X],
+                &[Vec2::Y, Vec2::ONE],
+                Vec2::Y,
+                nowhere
+            )
+            .iter()
+            .all(Option::is_none)
+        );
+        let straight = |a: Vec2, b: Vec2| Some(vec![a, b]);
+        assert_eq!(
+            plan_column(&[Vec2::ZERO], &[Vec2::Y], Vec2::Y, straight),
+            vec![Some(vec![Vec2::ZERO, Vec2::Y])]
+        );
+    }
+
+    #[test]
+    fn a_mixed_group_moves_as_its_least_mobile_can() {
+        use VehicleType::*;
+        assert_eq!(least_mobile(&[Firefly, Jeep]), Mobility::Wheeled);
+        assert_eq!(least_mobile(&[Firefly, Sdkfz251]), Mobility::HalfTracked);
+        assert_eq!(least_mobile(&[Firefly, PanzerIv]), Mobility::Tracked);
     }
 }

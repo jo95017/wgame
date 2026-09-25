@@ -19,9 +19,15 @@ historical data.
   inside the map.
 - **Orders** (`demo/orders.rs`): click to select, Shift-click to add or
   remove, click the ground to move in formation, Shift-click to add
-  waypoints, click an enemy to engage it, H to hold fire. Control groups
-  (Cmd or Ctrl + 1-9 to make, 1-9 to select, twice to centre) are listed
-  along the bottom; vehicles ordered together keep the slowest one's pace. A ring marks the
+  waypoints, click an enemy to engage it, H to hold fire. Vehicles ordered
+  together keep the slowest one's pace.
+- **Units** (`demo/force.rs`, `demo/roster.rs`): vehicles are organised
+  into named units at the start and arrive as units, with real structures
+  and generic names (no real regiments). Clicking a vehicle selects its
+  unit. The roster at the right lists the British units with live strength;
+  a click or 1-9 selects one, twice centres it. A group sent together moves
+  in column along one route behind its most forward vehicle, then fans out
+  to its formation (`orders::plan_column`). A ring marks the
   point clicked; selected vehicles show their routes.
 - **Driving** (`demo/units.rs`): A* routes over the nav grid with turn-rate
   limits, turning circles for wheeled vehicles, slowing for tight turns and
@@ -96,7 +102,24 @@ pushes it round.
 **Rationale:** Yielding to anything ahead deadlocks two vehicles meeting
 head-on, and strands a column behind a wreck on the road.
 
-### 6. Camera and interface on real time
+### 6. Units, not player-made groups
+
+**Decision:** Vehicles belong to units from the start; the player selects
+units, and there are no player-defined control groups.
+**Rationale:** The user preferred plausible units with plausible names to
+groups made up in play; one idea of grouping is clearer than two. Names
+follow real structures but no real regiment, so a fictional battle is not
+pinned on real people.
+
+### 7. Groups move in column
+
+**Decision:** A group moves along one shared route, suited to its least
+mobile vehicle, and deploys to its formation only at the end.
+**Rationale:** Bocage is crossed by lanes and gates; separate routes sent
+vehicles across different fields and hedges. A column keeps a unit
+together and reads as one.
+
+### 8. Camera and interface on real time
 
 **Decision:** The camera, card and news run on real time; the battle on
 virtual time.
