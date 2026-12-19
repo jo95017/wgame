@@ -267,8 +267,14 @@ the Pi, with Raspberry Pi OS (Bookworm or Trixie, 64-bit, desktop):
 ```sh
 wget https://github.com/jo95017/wgame/releases/latest/download/wgame-pi5.tar.gz
 tar xzf wgame-pi5.tar.gz
-./wgame/wgame-pi                 # or ./wgame/wgame-pi --side german
+./wgame/install.sh               # adds wgame to the menu under Games
 ```
+
+`install.sh` copies the game to `~/.local/share/wgame`, and adds a menu
+entry and its icon (`pi/wgame.svg`, with `pi/wgame.png` rendered from it).
+Run a newer package's `install.sh` to update; `install.sh --uninstall`
+removes it all. To play without installing, run `./wgame/wgame-pi`
+(`--side german` and the other options pass through).
 
 `wgame-pi` runs the game with `--low --texture 1024`: hard shadows over two
 cascades, 4x MSAA, and no bloom, TAA or ambient occlusion. `--low` works on

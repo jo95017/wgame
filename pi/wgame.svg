@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- wgame: a tank in profile on a hedged Normandy skyline, low autumn sun. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6f7d86"/>
+      <stop offset="1" stop-color="#c9c2a8"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff3cf"/>
+      <stop offset="0.35" stop-color="#f4d58d" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#f4d58d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6c7a3c"/>
+      <stop offset="1" stop-color="#3f4a22"/>
+    </linearGradient>
+    <clipPath id="tile">
+      <rect width="256" height="256" rx="48"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <circle cx="186" cy="104" r="58" fill="url(#sun)"/>
+    <!-- Far hedgerows -->
+    <path d="M0 150 Q40 138 80 146 T160 142 T256 144 V256 H0Z" fill="#5d6b3a"/>
+    <g fill="#3e4a26">
+      <circle cx="18" cy="146" r="9"/><circle cx="34" cy="142" r="11"/>
+      <circle cx="52" cy="144" r="8"/><circle cx="150" cy="140" r="10"/>
+      <circle cx="168" cy="137" r="12"/><circle cx="186" cy="141" r="8"/>
+      <circle cx="232" cy="140" r="11"/><circle cx="248" cy="143" r="9"/>
+    </g>
+    <!-- Near field -->
+    <path d="M0 182 Q70 170 140 178 T256 174 V256 H0Z" fill="url(#field)"/>
+    <!-- The tank, facing right -->
+    <g fill="#1f2416">
+      <!-- Gun -->
+      <rect x="150" y="128" width="86" height="7" rx="2"/>
+      <rect x="228" y="125.5" width="12" height="12" rx="2"/>
+      <!-- Turret -->
+      <path d="M100 141 L108 120 Q112 114 120 114 L150 114 Q160 116 164 128 L168 141Z"/>
+      <rect x="118" y="106" width="16" height="10" rx="3"/>
+      <!-- Hull -->
+      <path d="M52 168 L60 144 L188 144 L206 162 L206 168Z"/>
+      <!-- Track -->
+      <rect x="48" y="164" width="164" height="30" rx="15"/>
+    </g>
+    <g fill="#4a5235">
+      <circle cx="68" cy="179" r="9"/><circle cx="92" cy="181" r="9"/>
+      <circle cx="116" cy="181" r="9"/><circle cx="140" cy="181" r="9"/>
+      <circle cx="164" cy="181" r="9"/><circle cx="191" cy="179" r="9"/>
+    </g>
+    <!-- Ground line in front of the track -->
+    <rect x="0" y="196" width="256" height="60" fill="#3f4a22"/>
+  </g>
+</svg>

@@ -30,7 +30,7 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist/wgame/assets
-          cp target/release/wgame pi/wgame-pi dist/wgame/
+          cp target/release/wgame pi/wgame-pi pi/install.sh pi/wgame.svg pi/wgame.png dist/wgame/
           cp -r assets/gltf assets/sprites dist/wgame/assets/
           tar -C dist -czf wgame-pi5.tar.gz wgame
 

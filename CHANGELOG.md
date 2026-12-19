@@ -9,7 +9,8 @@
   `--side british|german`. The computer runs the other side; as the
   British it drives its tanks into the village.
 - **Raspberry Pi 5 package**: `--low` renders for a small GPU, and a
-  release workflow builds an arm64 package downloadable with `wget`.
+  release workflow builds an arm64 package downloadable with `wget`. Its
+  `install.sh` adds the game to the menu under Games, with an icon.
 
 ### Changed
 
