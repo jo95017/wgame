@@ -1,7 +1,7 @@
 # FDR-004: The battle
 
 **Status:** Active
-**Last reviewed:** 2026-09-25
+**Last reviewed:** 2026-12-19
 
 ## Overview
 
@@ -13,6 +13,11 @@ historical data.
 
 ## Behavior
 
+- **Sides** (`demo/side.rs`): the player commands the British or the
+  Germans, chosen with `--side` or on an opening screen that holds the game
+  paused (click a side, or B / G). The opening view looks from behind the
+  player's side. Only the player's vehicles can be selected; the computer
+  runs the other side.
 - **Camera** (`demo/camera.rs`): orbits a focus point; keys, edge pan,
   right-drag, wheel, trackpad pinch, twist, Command + two-finger swipe and
   Option + one-finger swipe. Eases to each move, stays over the ground and
@@ -24,7 +29,7 @@ historical data.
 - **Units** (`demo/force.rs`, `demo/roster.rs`): vehicles are organised
   into named units at the start and arrive as units, with real structures
   and generic names (no real regiments). Clicking a vehicle selects its
-  unit. The roster at the right lists the British units with live strength;
+  unit. The roster at the right lists the player's units with live strength;
   a click or 1-9 selects one, twice centres it. A group sent together moves
   in column along one route behind its most forward vehicle, then fans out
   to its formation (`orders::plan_column`). A ring marks the
@@ -45,11 +50,12 @@ historical data.
 - **Reinforcements** (`demo/reinforce.rs`): small groups per side by road
   every 150 s (first at 90 s) while a side has fewer than ten vehicles.
 - **Objective** (`demo/objective.rs`): the German-held village. The British
-  take it by holding it uncontested for 45 s; the Germans move up to meet
-  British vehicles near it and bring strays home. A panel and a ring on the
-  ground show its state. Taking it is announced; play continues.
-- **Fog of war** (`demo/fog.rs`): German vehicles are shown only while a
-  British vehicle or the Typhoon sees them (900 m, line of sight) and for
+  take it by holding it uncontested for 45 s. A computer German side moves
+  up to meet British vehicles near it and brings strays home; a computer
+  British side sends each idle armed vehicle into it. A panel ("take" or
+  "hold") and a ring on the ground show its state. Taking it is announced; play continues.
+- **Fog of war** (`demo/fog.rs`): enemy vehicles are shown only while one
+  of the player's vehicles (or, for the British, the Typhoon) sees them (900 m, line of sight) and for
   8 s after; firing reveals the shooter; burning and wrecked vehicles stay
   shown. Hidden vehicles are also left off the markers, minimap and
   picking. V toggles it (F is the camera's tilt). It is the player's view
@@ -128,7 +134,8 @@ virtual time.
 ## Known gaps
 
 - German behaviour is only local defence of the village: no flanking,
-  withdrawal or use of cover.
+  withdrawal or use of cover. British behaviour is each idle tank driving
+  into the village on its own, with no massing or fire and movement.
 - Road speeds are recalled, not checked against sources.
 - Taking the village does not end the battle, and the Germans cannot win.
 

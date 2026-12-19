@@ -6,7 +6,8 @@ demo: a seeded **Normandy world generator** in Rust
 ([FDR-002](docs/fdr/FDR-002-world-generator.md)), a live **Bevy scene** of
 it ([FDR-003](docs/fdr/FDR-003-battlefield-scene.md)) and a playable
 **battle** on it ([FDR-004](docs/fdr/FDR-004-battle.md)): command British
-tank troops against a German-held village, with air strikes,
+tank troops against a German-held village, or defend it as the Germans,
+with air strikes,
 reinforcements and fog of war. Infantry and artillery are still to come.
 
 ## Overview
@@ -148,11 +149,15 @@ several are copyrighted.
 ```sh
 cargo run --release                     # seed 1944
 cargo run --release -- --seed 7
+cargo run --release -- --side german    # skip the opening screen
 cargo run --release -- --capture out.png [--frames 120]
 ```
 
-The demo generates the world in-process and opens on the scenario's
-opening moment, seen from the scenario camera.
+The demo generates the world in-process and opens paused on a screen
+asking which side to command: click British or German, or press B or G.
+The view starts behind your side's lines. The computer runs the other
+side. Captures skip the screen and play the British unless `--side` says
+otherwise.
 
 | Action | Keys | Mouse | Trackpad |
 |--------|------|-------|----------|
@@ -167,7 +172,7 @@ focus on the map.
 | Action | Input |
 |--------|-------|
 | See what a vehicle is | point at it, or select just one: a card at the bottom left shows its picture, name, side and what it is doing |
-| Select | click a vehicle to select its unit; Shift-click adds or removes one vehicle |
+| Select | click one of your vehicles to select its unit; Shift-click adds or removes one vehicle |
 | Deselect | Escape |
 | Move | click the ground: the selection drives there in formation, and a ring briefly marks the point clicked |
 | Add a waypoint | Shift-click the ground: the new leg starts where the current orders end |
@@ -218,21 +223,23 @@ usually kills, and the blast can wreck soft vehicles nearby.
 
 Every two and a half minutes (first at a minute and a half) each side with
 fewer than ten vehicles left is sent reinforcements, which arrive by road
-at its rear edge and drive up to its position; British arrivals then wait
-for orders. A news feed at the top of the screen reports kills, air strikes
+at its rear edge and drive up to its position; the player's arrivals then
+wait for orders, and the computer's British drive on into the village. A news feed at the top of the screen reports kills, air strikes
 and arrivals.
 
-You see a German vehicle only while one of your vehicles or the Typhoon
-can see it (within 900 m, with a clear line past hedges, woods, buildings
+You see an enemy vehicle only while one of your vehicles (or, playing the
+British, the Typhoon) can see it (within 900 m, with a clear line past hedges, woods, buildings
 and the lie of the land), and for 8 seconds after; a gun firing gives
 itself away. Burning and burnt-out vehicles stay in view. V toggles the
-fog for sandbox play; the Germans are never blinded by it.
+fog for sandbox play; the computer's side is never blinded by it.
 
 The objective is the village the Germans hold, ringed on the ground: red
 while they hold it, gold otherwise. The British take it by having vehicles
 in it, and no live German vehicle, for 45 seconds; a panel at the top left
-shows who holds it and the count. The Germans move up to meet British
-vehicles that come near it, and idle ones that stray are brought back.
+shows who holds it, the count, and whether your task is to take or hold
+it. A computer German side moves up to meet British vehicles that come
+near it, and brings back idle ones that stray; a computer British side
+sends each idle tank into the village.
 Taking it is announced; the battle carries on.
 
 A capture shows the target's frozen battle moment instead of a live

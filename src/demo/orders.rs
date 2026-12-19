@@ -20,6 +20,7 @@ use super::fog::Concealed;
 use super::force::MemberOf;
 use super::minimap::BlocksPointer;
 use super::news::News;
+use super::side::Player;
 use super::units::{Motion, Vehicle, pace_for};
 use super::{Battlefield, MapCamera, MapRoot};
 use crate::worldgen::NAV_CELL;
@@ -196,6 +197,7 @@ fn select_and_order(
     mut news: MessageWriter<News>,
     panels: Query<&RelativeCursorPosition, With<BlocksPointer>>,
     units: Query<&MemberOf>,
+    player: Res<Player>,
 ) {
     if keys.just_pressed(KeyCode::Escape) {
         for e in &selected {
@@ -244,6 +246,10 @@ fn select_and_order(
                 gun.focus = Some(hit);
             }
             news.write(News(format!("Engaging the {}", clicked.kind.name())));
+            return;
+        }
+        // Only the player's own vehicles take orders.
+        if clicked.faction != player.0 {
             return;
         }
         if shift {

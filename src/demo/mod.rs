@@ -21,10 +21,14 @@ pub mod orders;
 pub mod reinforce;
 pub mod roster;
 pub mod scene;
+pub mod side;
 pub mod spotting;
 pub mod units;
 
-use crate::worldgen::{self, World, scenario::Scenario};
+use crate::worldgen::{
+    self, World,
+    scenario::{Faction, Scenario},
+};
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
 use std::f32::consts::FRAC_PI_2;
@@ -69,9 +73,12 @@ pub struct Options {
     /// Start looking at this map point from this distance, instead of the
     /// scenario's view.
     pub view: Option<(Vec2, f32)>,
+    /// The side to command; asked for at the start when not given.
+    pub side: Option<Faction>,
 }
 
 pub const USAGE: &str = "usage: wgame [--seed N] [--texture SIZE] [--speed X] \
+    [--side british|german] \
     [--capture OUT.png [--frames N] [--live [--after SECONDS] [--follow-air]]] [--view X,Y,DISTANCE]";
 
 impl Options {
@@ -86,6 +93,7 @@ impl Options {
             speed: 1.0,
             follow_air: false,
             view: None,
+            side: None,
         };
         let mut args = args.into_iter();
         while let Some(flag) = args.next() {
@@ -106,6 +114,7 @@ impl Options {
                 "--live" => o.live = true,
                 "--follow-air" => o.follow_air = true,
                 "--view" => o.view = Some(parse_view(&value()?)?),
+                "--side" => o.side = Some(side::parse(&value()?)?),
                 "--after" => o.after = value()?.parse().map_err(|e| format!("bad time: {e}"))?,
                 "--speed" => o.speed = value()?.parse().map_err(|e| format!("bad speed: {e}"))?,
                 other => return Err(format!("unknown option {other}")),
@@ -187,6 +196,11 @@ pub fn run(options: Options) -> AppExit {
         scenario.camera.focus = focus;
         scenario.camera.distance = distance;
     }
+    // A capture keeps the scenario's view, which the target frame shares.
+    let player = options.side.unwrap_or(Faction::British);
+    if options.side.is_some() && options.capture.is_none() {
+        scenario.camera.yaw = side::view_yaw(player, scenario.camera.yaw);
+    }
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -202,6 +216,7 @@ pub fn run(options: Options) -> AppExit {
         scenario,
         texture_size: options.texture_size,
     })
+    .insert_resource(side::Player(player))
     .add_systems(
         Startup,
         (
@@ -255,6 +270,9 @@ pub fn run(options: Options) -> AppExit {
                 help::plugin,
             ))
             .add_systems(Update, air::toggle_follow);
+        if options.side.is_none() {
+            app.add_plugins(side::plugin);
+        }
     }
     if options.follow_air {
         app.insert_resource(air::FollowAir(true));
@@ -287,6 +305,12 @@ mod tests {
             (1944, 4096, None, 120)
         );
         assert!(!o.live && o.after == 0.0 && o.speed == 1.0);
+        assert_eq!(o.side, None, "asked for at the start");
+        assert_eq!(
+            parse(&["--side", "german"]).unwrap().side,
+            Some(Faction::German)
+        );
+        assert!(parse(&["--side", "french"]).is_err());
     }
 
     #[test]

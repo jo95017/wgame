@@ -1,12 +1,15 @@
 //! The objective: the village the Germans hold. The British take it by
-//! having vehicles in it, and no live German vehicle, for a spell; the
-//! Germans move up to meet British vehicles that come near it. A panel at
-//! the top left shows who holds it, and a ring marks it on the ground.
-//! Taking it is announced but does not end the battle.
+//! having vehicles in it, and no live German vehicle, for a spell. When the
+//! computer has the Germans, they move up to meet British vehicles that come
+//! near it; when it has the British, their idle armed vehicles advance into
+//! it. A panel at the top left shows who holds it, and a ring marks it on
+//! the ground. Taking it is announced but does not end the battle.
 
 use super::Battlefield;
 use super::MapRoot;
+use super::combat::weapon;
 use super::news::News;
+use super::side::Player;
 use super::units::{Motion, Vehicle};
 use crate::worldgen::scenario::{Condition, Faction};
 use bevy::prelude::*;
@@ -20,7 +23,7 @@ const MIN_ZONE: f32 = 150.0;
 const DEFEND_RANGE: f32 = 800.0;
 const ALERT: f32 = 250.0;
 const STAND_OFF: f32 = 200.0;
-/// Seconds between the Germans' decisions.
+/// Seconds between the computer's decisions.
 const THINK_EVERY: f32 = 4.0;
 
 /// Who has the village.
@@ -77,7 +80,7 @@ pub fn plugin(app: &mut App) {
         think_in: THINK_EVERY,
     })
     .add_systems(Startup, setup)
-    .add_systems(Update, (judge, defend, show, mark).chain());
+    .add_systems(Update, (judge, defend, attack, show, mark).chain());
 }
 
 fn setup(mut commands: Commands) {
@@ -135,14 +138,18 @@ fn judge(
     }
 }
 
-/// The Germans' plan: meet British vehicles that come near the village,
-/// and bring back idle vehicles that have strayed from it.
+/// The computer's German plan: meet British vehicles that come near the
+/// village, and bring back idle vehicles that have strayed from it.
 fn defend(
     time: Res<Time>,
     battlefield: Res<Battlefield>,
+    player: Res<Player>,
     mut village: ResMut<Village>,
     mut vehicles: Query<(&Vehicle, &mut Motion)>,
 ) {
+    if player.0 == Faction::German {
+        return;
+    }
     village.think_in -= time.delta_secs();
     if village.think_in > 0.0 {
         return;
@@ -179,6 +186,54 @@ fn defend(
     }
 }
 
+/// The computer's British plan: every idle armed vehicle drives into the
+/// village.
+// ponytail: no fire and movement or waiting to mass; each tank goes in on
+// its own as soon as it is idle. Coordinate them if the attack proves too
+// easy to beat in detail.
+fn attack(
+    time: Res<Time>,
+    battlefield: Res<Battlefield>,
+    player: Res<Player>,
+    mut village: ResMut<Village>,
+    mut vehicles: Query<(&Vehicle, &mut Motion)>,
+) {
+    if player.0 == Faction::British {
+        return;
+    }
+    village.think_in -= time.delta_secs();
+    if village.think_in > 0.0 {
+        return;
+    }
+    village.think_in = THINK_EVERY;
+    let world = &battlefield.world;
+    for (vehicle, mut motion) in &mut vehicles {
+        if vehicle.faction != Faction::British
+            || !vehicle.can_move()
+            || weapon(vehicle.kind).is_none()
+            || !motion.path.is_empty()
+        {
+            continue;
+        }
+        let Some(goal) = assault(motion.pos, village.centre, village.zone) else {
+            continue;
+        };
+        if let Some(path) = world
+            .nav
+            .find_path(motion.pos, goal, vehicle.kind.mobility(), &|_| 0.0)
+        {
+            motion.order(path, false);
+        }
+    }
+}
+
+/// Where an idle attacker at `pos` should go: well inside the village, on
+/// its own side of it; or nowhere once it is there.
+pub fn assault(pos: Vec2, centre: Vec2, zone: f32) -> Option<Vec2> {
+    (pos.distance(centre) > zone * 0.5)
+        .then(|| centre + (pos - centre).normalize_or(Vec2::X) * zone * 0.3)
+}
+
 /// Where an idle German vehicle at `pos` should go: towards the nearest
 /// British intruder, stopping `STAND_OFF` short; or, with none, back into
 /// the village if it has strayed out; or nowhere.
@@ -196,8 +251,8 @@ pub fn plan(pos: Vec2, centre: Vec2, zone: f32, intruders: &[Vec2]) -> Option<Ve
     }
 }
 
-/// What the panel says.
-pub fn panel_text(village: &Village) -> String {
+/// What the panel says to a player of `faction`.
+pub fn panel_text(village: &Village, faction: Faction) -> String {
     let state = match (village.taken, village.hold) {
         (true, _) => "taken by the British".to_string(),
         (false, Hold::British) => format!(
@@ -208,12 +263,21 @@ pub fn panel_text(village: &Village) -> String {
         (false, Hold::German) => "held by the Germans".to_string(),
         (false, Hold::Empty) => "empty".to_string(),
     };
-    format!("Objective: take {}\n{state}", village.name)
+    let task = match faction {
+        Faction::British => "take",
+        Faction::German => "hold",
+    };
+    format!("Objective: {task} {}\n{state}", village.name)
 }
 
-fn show(village: Res<Village>, panel: Single<&Children, With<Panel>>, mut texts: Query<&mut Text>) {
+fn show(
+    village: Res<Village>,
+    player: Res<Player>,
+    panel: Single<&Children, With<Panel>>,
+    mut texts: Query<&mut Text>,
+) {
     if let Some(mut text) = panel.first().and_then(|&c| texts.get_mut(c).ok()) {
-        let words = panel_text(&village);
+        let words = panel_text(&village, player.0);
         if text.0 != words {
             text.0 = words;
         }
@@ -287,10 +351,19 @@ mod tests {
             think_in: 0.0,
         };
         assert_eq!(
-            panel_text(&v),
+            panel_text(&v, Faction::British),
             "Objective: take Ste-Marie\nBritish holding: 12 of 45 s"
         );
+        assert!(panel_text(&v, Faction::German).starts_with("Objective: hold Ste-Marie"));
         v.taken = true;
-        assert!(panel_text(&v).ends_with("taken by the British"));
+        assert!(panel_text(&v, Faction::British).ends_with("taken by the British"));
+    }
+
+    #[test]
+    fn attackers_drive_well_into_the_village_and_then_stop() {
+        let goal = assault(Vec2::new(0.0, 900.0), Vec2::ZERO, 150.0).unwrap();
+        assert!(goal.length() < 75.0, "well inside: {goal}");
+        assert!(goal.y > 0.0, "on the side it came from: {goal}");
+        assert!(assault(Vec2::new(0.0, 60.0), Vec2::ZERO, 150.0).is_none());
     }
 }

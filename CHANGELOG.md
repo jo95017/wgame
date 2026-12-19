@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-19
+
+### Added
+
+- **Choose a side** (see [FDR-004](docs/fdr/FDR-004-battle.md)): command
+  the British or the Germans, from an opening screen or with
+  `--side british|german`. The computer runs the other side; as the
+  British it drives its tanks into the village.
+
+### Fixed
+
+- The opening view looked from behind the German lines while the player
+  commanded the British; it now looks from behind the player's side.
+- German vehicles could be selected and ordered; only the player's own
+  vehicles take orders now.
+
 ## 2026-09-25
 
 ### Added

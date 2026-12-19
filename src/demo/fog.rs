@@ -1,30 +1,31 @@
-//! Fog of war: the player, commanding the British, sees a German vehicle
-//! only while a live British vehicle or the Typhoon can see it, and for a
-//! few seconds after. Firing gives a vehicle away. Burning and burnt-out
-//! vehicles stay in view, their smoke plain to all. V toggles the fog.
-//! The Germans are not blinded; this is the player's view only.
+//! Fog of war: the player sees an enemy vehicle only while one of their
+//! own live vehicles can see it (and, for the British, the Typhoon), and
+//! for a few seconds after. Firing gives a vehicle away. Burning and
+//! burnt-out vehicles stay in view, their smoke plain to all. V toggles the
+//! fog. The computer's side is not blinded; this is the player's view only.
 
 use super::Battlefield;
 use super::combat::Shot;
 use super::news::News;
 use super::scene::TyphoonModel;
+use super::side::Player;
 use super::units::{Motion, Vehicle};
 use crate::worldgen::scenario::{Condition, Faction};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
-/// Furthest a British vehicle spots, metres; how long a sighting lasts,
+/// Furthest a vehicle spots, metres; how long a sighting lasts,
 /// seconds; how often sight is checked; how high an observer's eye is.
 const SPOT_RANGE: f32 = 900.0;
 const MEMORY: f32 = 8.0;
 const LOOK_EVERY: f32 = 0.5;
 const EYE: f32 = 2.5;
 
-/// A German vehicle the player cannot currently see.
+/// An enemy vehicle the player cannot currently see.
 #[derive(Component)]
 pub struct Concealed;
 
-/// The fog, and how long ago each German vehicle was last seen.
+/// The fog, and how long ago each enemy vehicle was last seen.
 #[derive(Resource)]
 pub struct Fog {
     pub on: bool,
@@ -54,7 +55,7 @@ pub fn visible_now(
         .any(|&eye| eye.truncate().distance(target.truncate()) <= range && sight(eye, target))
 }
 
-/// Whether a German vehicle last seen `since_seen` seconds ago, in the
+/// Whether an enemy vehicle last seen `since_seen` seconds ago, in the
 /// given condition, is shown.
 pub fn shown(condition: Condition, since_seen: Option<f32>) -> bool {
     condition != Condition::Active || since_seen.is_some_and(|t| t < MEMORY)
@@ -82,11 +83,12 @@ fn reveal_shooters(mut shots: MessageReader<Shot>, mut fog: ResMut<Fog>) {
     }
 }
 
-/// Ages every sighting, and every so often looks again from each British
-/// vehicle and the Typhoon.
+/// Ages every sighting, and every so often looks again from each of the
+/// player's vehicles and, for the British, the Typhoon.
 fn look(
     time: Res<Time>,
     battlefield: Res<Battlefield>,
+    player: Res<Player>,
     mut fog: ResMut<Fog>,
     vehicles: Query<(Entity, &Vehicle, &Motion)>,
     aircraft: Query<(&Transform, &Visibility), With<TyphoonModel>>,
@@ -104,17 +106,19 @@ fn look(
     let eye = |p: Vec2| p.extend(world.height.at(p) + EYE);
     let mut observers: Vec<Vec3> = vehicles
         .iter()
-        .filter(|(_, v, _)| v.faction == Faction::British && v.condition == Condition::Active)
+        .filter(|(_, v, _)| v.faction == player.0 && v.condition == Condition::Active)
         .map(|(_, _, m)| eye(m.pos))
         .collect();
-    observers.extend(
-        aircraft
-            .iter()
-            .filter(|(_, vis)| **vis != Visibility::Hidden)
-            .map(|(t, _)| t.translation),
-    );
+    if player.0 == Faction::British {
+        observers.extend(
+            aircraft
+                .iter()
+                .filter(|(_, vis)| **vis != Visibility::Hidden)
+                .map(|(t, _)| t.translation),
+        );
+    }
     for (entity, vehicle, motion) in &vehicles {
-        if vehicle.faction != Faction::German || vehicle.condition != Condition::Active {
+        if vehicle.faction != player.enemy() || vehicle.condition != Condition::Active {
             continue;
         }
         let target = eye(motion.pos);
@@ -126,15 +130,16 @@ fn look(
     }
 }
 
-/// Hides the German vehicles the player cannot see, and shows the rest.
+/// Hides the enemy vehicles the player cannot see, and shows the rest.
 fn apply(
     mut commands: Commands,
     fog: Res<Fog>,
+    player: Res<Player>,
     mut vehicles: Query<(Entity, &Vehicle, &mut Visibility, Has<Concealed>)>,
 ) {
     for (entity, vehicle, mut visibility, concealed) in &mut vehicles {
         let hide = fog.on
-            && vehicle.faction == Faction::German
+            && vehicle.faction == player.enemy()
             && !shown(vehicle.condition, fog.since_seen.get(&entity).copied());
         if hide && !concealed {
             *visibility = Visibility::Hidden;

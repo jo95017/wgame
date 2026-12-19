@@ -1,4 +1,4 @@
-//! The roster: the British units, listed at the right under the minimap
+//! The roster: the player's units, listed at the right under the minimap
 //! with how many of their vehicles are still fighting. Clicking a unit, or
 //! pressing its number 1-9, selects it; doing it again quickly centres the
 //! camera on it. Units that have lost every vehicle are greyed out.
@@ -8,6 +8,7 @@ use super::camera::{Rig, clamp};
 use super::force::{MemberOf, Unit};
 use super::minimap::BlocksPointer;
 use super::orders::Selected;
+use super::side::Player;
 use super::units::{Motion, Vehicle};
 use crate::worldgen::scenario::{CameraPose, Condition, Faction};
 use bevy::prelude::*;
@@ -82,15 +83,16 @@ fn setup(mut commands: Commands) {
 /// they are, and its whole strength.
 type Listed = (Entity, String, Vec<(Entity, Vec2)>, usize);
 
-/// The British units in the order they were formed, each with its live
+/// A side's units in the order they were formed, each with its live
 /// vehicles and its whole strength.
-fn british(
+fn listed(
+    faction: Faction,
     units: &Query<(Entity, &Unit)>,
     members: &Query<(Entity, &MemberOf, &Vehicle, &Motion)>,
 ) -> Vec<Listed> {
     let mut list: Vec<(u32, Entity, String)> = units
         .iter()
-        .filter(|(_, u)| u.faction == Faction::British)
+        .filter(|(_, u)| u.faction == faction)
         .map(|(e, u)| (u.number, e, u.name.clone()))
         .collect();
     list.sort_by_key(|(n, _, _)| *n);
@@ -121,8 +123,9 @@ fn pick(
     members: Query<(Entity, &MemberOf, &Vehicle, &Motion)>,
     selected: Query<Entity, With<Selected>>,
     mut rig: Single<&mut Rig, With<MapCamera>>,
+    player: Res<Player>,
 ) {
-    let list = british(&units, &members);
+    let list = listed(player.0, &units, &members);
     let clicked = if buttons.just_pressed(MouseButton::Left) {
         rows.iter()
             .find(|(_, i)| **i == Interaction::Pressed)
@@ -169,10 +172,11 @@ fn show(
     units: Query<(Entity, &Unit)>,
     members: Query<(Entity, &MemberOf, &Vehicle, &Motion)>,
     selected: Query<(), With<Selected>>,
+    player: Res<Player>,
     mut shown: Local<Vec<((String, String), u8)>>,
 ) {
     // Each row's text and state: 0 plain, 1 selected, 2 destroyed.
-    let rows: Vec<(Entity, (String, String), u8)> = british(&units, &members)
+    let rows: Vec<(Entity, (String, String), u8)> = listed(player.0, &units, &members)
         .into_iter()
         .enumerate()
         .map(|(i, (e, name, alive, total))| {
