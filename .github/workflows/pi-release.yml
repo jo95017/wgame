@@ -1,0 +1,46 @@
+# Builds the Raspberry Pi 5 package and attaches it to a GitHub release.
+# Runs on a native arm64 runner, inside Debian Bookworm so the binary needs
+# no newer glibc than Raspberry Pi OS Bookworm (2.36); Trixie runs it too.
+name: Pi release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pi5:
+    runs-on: ubuntu-24.04-arm
+    container: rust:1-bookworm
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: cargo build --release --locked --bin wgame
+
+      - name: Package
+        run: |
+          mkdir -p dist/wgame/assets
+          cp target/release/wgame pi/wgame-pi dist/wgame/
+          cp -r assets/gltf assets/sprites dist/wgame/assets/
+          tar -C dist -czf wgame-pi5.tar.gz wgame
+
+      - uses: softprops/action-gh-release@v3
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: wgame-pi5.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        with:
+          name: wgame-pi5
+          path: wgame-pi5.tar.gz

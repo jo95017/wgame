@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts wgame at the quality a Raspberry Pi 5 can carry. Extra arguments
+# pass through, e.g. ./wgame-pi --side german
+cd "$(dirname "$0")" || exit 1
+exec ./wgame --low --texture 1024 "$@"

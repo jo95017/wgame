@@ -75,10 +75,13 @@ pub struct Options {
     pub view: Option<(Vec2, f32)>,
     /// The side to command; asked for at the start when not given.
     pub side: Option<Faction>,
+    /// Render for a small GPU such as the Raspberry Pi 5's: hard shadows
+    /// over two cascades, MSAA, and no bloom, TAA or ambient occlusion.
+    pub low: bool,
 }
 
 pub const USAGE: &str = "usage: wgame [--seed N] [--texture SIZE] [--speed X] \
-    [--side british|german] \
+    [--side british|german] [--low] \
     [--capture OUT.png [--frames N] [--live [--after SECONDS] [--follow-air]]] [--view X,Y,DISTANCE]";
 
 impl Options {
@@ -94,6 +97,7 @@ impl Options {
             follow_air: false,
             view: None,
             side: None,
+            low: false,
         };
         let mut args = args.into_iter();
         while let Some(flag) = args.next() {
@@ -112,6 +116,7 @@ impl Options {
                         .map_err(|e| format!("bad frame count: {e}"))?
                 }
                 "--live" => o.live = true,
+                "--low" => o.low = true,
                 "--follow-air" => o.follow_air = true,
                 "--view" => o.view = Some(parse_view(&value()?)?),
                 "--side" => o.side = Some(side::parse(&value()?)?),
@@ -165,6 +170,8 @@ pub struct Battlefield {
     pub world: World,
     pub scenario: Scenario,
     pub texture_size: usize,
+    /// Render for a small GPU: see `Options::low`.
+    pub low: bool,
 }
 
 /// Parent of everything on the map. Its rotation turns map coordinates
@@ -215,6 +222,7 @@ pub fn run(options: Options) -> AppExit {
         world,
         scenario,
         texture_size: options.texture_size,
+        low: options.low,
     })
     .insert_resource(side::Player(player))
     .add_systems(
@@ -311,6 +319,7 @@ mod tests {
             Some(Faction::German)
         );
         assert!(parse(&["--side", "french"]).is_err());
+        assert!(!o.low && parse(&["--low"]).unwrap().low);
     }
 
     #[test]

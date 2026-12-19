@@ -8,6 +8,8 @@
   the British or the Germans, from an opening screen or with
   `--side british|german`. The computer runs the other side; as the
   British it drives its tanks into the village.
+- **Raspberry Pi 5 package**: `--low` renders for a small GPU, and a
+  release workflow builds an arm64 package downloadable with `wget`.
 
 ### Fixed
 

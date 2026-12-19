@@ -258,6 +258,23 @@ demo's display transform, and `tools/tonemap_chart.py` renders it through
 Blender's AgX; comparing the two calibrated the demo's colour grading (see
 FDR-003).
 
+### Raspberry Pi 5
+
+Each `v*` tag builds a Pi 5 package on GitHub Actions
+(`.github/workflows/pi-release.yml`) and attaches it to the release. On
+the Pi, with Raspberry Pi OS (Bookworm or Trixie, 64-bit, desktop):
+
+```sh
+wget https://github.com/jo95017/wgame/releases/latest/download/wgame-pi5.tar.gz
+tar xzf wgame-pi5.tar.gz
+./wgame/wgame-pi                 # or ./wgame/wgame-pi --side german
+```
+
+`wgame-pi` runs the game with `--low --texture 1024`: hard shadows over two
+cascades, 4x MSAA, and no bloom, TAA or ambient occlusion. `--low` works on
+any machine. The game draws through Vulkan, which Raspberry Pi OS ships by
+default; the first start spends a while generating the world.
+
 ### Rendering the target frame
 
 The demo was matched against a path-traced frame of the same world:

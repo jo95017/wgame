@@ -233,12 +233,14 @@ pub fn setup(
             // long evening shadow almost away. PCSS widens the penumbra with
             // distance from the caster; the size is in shadow-map terms, set
             // by eye against the target.
-            soft_shadow_size: Some(SOFT_SHADOW_SIZE),
+            // Low quality keeps hard-edged filtered shadows: PCSS costs
+            // many shadow-map samples per pixel.
+            soft_shadow_size: (!battlefield.low).then_some(SOFT_SHADOW_SIZE),
             ..default()
         },
         Transform::default().looking_to(sun_direction(), Vec3::Z),
         CascadeShadowConfigBuilder {
-            num_cascades: 4,
+            num_cascades: if battlefield.low { 2 } else { 4 },
             first_cascade_far_bound: 520.0,
             maximum_distance: 1600.0,
             ..default()
@@ -257,35 +259,36 @@ pub fn setup(
 
     // The scenario camera, with the target's haze as distance fog.
     let rig = Rig::new(sc.camera);
-    commands
-        .spawn((
-            Camera3d::default(),
-            render_target(capture_target.as_deref()),
-            // Shadow detail is judged from this camera even when it renders
-            // off-screen for a capture, where Bevy cannot find it itself.
-            bevy::camera::ShadowLodOrigin,
-            // The interface draws through this camera, so it appears in
-            // off-screen captures too.
-            bevy::ui::IsDefaultUiCamera,
-            Camera {
-                clear_color: ClearColorConfig::Custom(Color::linear_rgb(0.33, 0.35, 0.37)),
-                ..default()
-            },
-            Projection::Perspective(PerspectiveProjection {
-                fov: sc.camera.fov_y,
-                near: 1.0,
-                far: 5000.0,
-                ..default()
-            }),
-            camera::placement(&rig.current, |p| world.height.at(p)),
-            rig,
-            MapCamera,
-            ChildOf(root),
-        ))
-        .insert((
-            Exposure::BLENDER,
-            Tonemapping::AgX,
-            color_grading(),
+    let mut view = commands.spawn((
+        Camera3d::default(),
+        render_target(capture_target.as_deref()),
+        // Shadow detail is judged from this camera even when it renders
+        // off-screen for a capture, where Bevy cannot find it itself.
+        bevy::camera::ShadowLodOrigin,
+        // The interface draws through this camera, so it appears in
+        // off-screen captures too.
+        bevy::ui::IsDefaultUiCamera,
+        Camera {
+            clear_color: ClearColorConfig::Custom(Color::linear_rgb(0.33, 0.35, 0.37)),
+            ..default()
+        },
+        Projection::Perspective(PerspectiveProjection {
+            fov: sc.camera.fov_y,
+            near: 1.0,
+            far: 5000.0,
+            ..default()
+        }),
+        camera::placement(&rig.current, |p| world.height.at(p)),
+        rig,
+        MapCamera,
+        ChildOf(root),
+    ));
+    if battlefield.low {
+        // For a small GPU such as the Raspberry Pi 5's: no post-processing
+        // passes, and MSAA, which a tiled GPU resolves cheaply on chip.
+        view.insert((Msaa::Sample4, ShadowFilteringMethod::Gaussian));
+    } else {
+        view.insert((
             // Stronger than natural: the target's glows are widened by the haze
             // scattering their light, which fog cannot do.
             Bloom {
@@ -302,18 +305,24 @@ pub fn setup(
                 quality_level: ScreenSpaceAmbientOcclusionQualityLevel::High,
                 ..default()
             },
-            DistanceFog {
-                // Fitted to the target, which is this frame without fog blended
-                // about 30-40% towards sRGB (118, 122, 118): measured by regressing
-                // the target on a fog-free capture, then converted to scene
-                // values through the tone-mapping chart. Not derived from the
-                // haze box's albedo, which the overcast light scales down.
-                color: Color::linear_rgb(0.15, 0.165, 0.16),
-                directional_light_color: Color::NONE,
-                falloff: FogFalloff::Exponential { density: 0.0006 },
-                ..default()
-            },
         ));
+    }
+    view.insert((
+        Exposure::BLENDER,
+        Tonemapping::AgX,
+        color_grading(),
+        DistanceFog {
+            // Fitted to the target, which is this frame without fog blended
+            // about 30-40% towards sRGB (118, 122, 118): measured by regressing
+            // the target on a fog-free capture, then converted to scene
+            // values through the tone-mapping chart. Not derived from the
+            // haze box's albedo, which the overcast light scales down.
+            color: Color::linear_rgb(0.15, 0.165, 0.16),
+            directional_light_color: Color::NONE,
+            falloff: FogFalloff::Exponential { density: 0.0006 },
+            ..default()
+        },
+    ));
 }
 
 /// Chars a vehicle destroyed in play, whose model has already spawned. The
