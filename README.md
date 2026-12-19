@@ -367,7 +367,9 @@ same pixel size makes a Jeep the size of a Sherman.
 On `main`, with the battle merged in. All six vehicles build and
 validate; 158 Python tests pass. The world generator, the battlefield scene
 and a playable battle are built, with 121 Rust tests passing. The scene
-scored 6.5/10 against its Blender target frame when that work paused.
+scored 6.5/10 against its Blender target frame when that work paused;
+its light and haze have since been made clearer than the target, to make
+the battle easier to see.
 Artillery, infantry and support weapons are next, each filed in git-bug
 for design first. Work is tracked in git-bug — see
 [the git-bug workflow](docs/git-bug-workflow.md).

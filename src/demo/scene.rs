@@ -223,11 +223,12 @@ pub fn setup(
     ));
 
     // Late autumn afternoon behind thin cloud: a low, soft sun from the
-    // south-west and a bright overcast sky.
+    // south-west and a bright overcast sky. The sun is stronger and the sky
+    // weaker than the target's (1.4 and 1.6), so the battle reads (FDR-003).
     commands.spawn((
         DirectionalLight {
             color: Color::srgb(1.0, 0.95, 0.86),
-            illuminance: 1.4 * blender_to_bevy(),
+            illuminance: 3.2 * blender_to_bevy(),
             shadow_maps_enabled: true,
             // The target's sun is 18 degrees across, which blurs a tree's
             // long evening shadow almost away. PCSS widens the penumbra with
@@ -253,7 +254,7 @@ pub fn setup(
     // cosine-weighted, which favours the zenith: this is that average.
     commands.insert_resource(GlobalAmbientLight {
         color: Color::linear_rgb(0.342, 0.366, 0.387),
-        brightness: 1.6 * blender_to_bevy(),
+        brightness: 1.5 * blender_to_bevy(),
         ..default()
     });
 
@@ -316,10 +317,11 @@ pub fn setup(
             // about 30-40% towards sRGB (118, 122, 118): measured by regressing
             // the target on a fog-free capture, then converted to scene
             // values through the tone-mapping chart. Not derived from the
-            // haze box's albedo, which the overcast light scales down.
+            // haze box's albedo, which the overcast light scales down. The
+            // fitted density, 0.0006, is cut to a third so the battle reads.
             color: Color::linear_rgb(0.15, 0.165, 0.16),
             directional_light_color: Color::NONE,
-            falloff: FogFalloff::Exponential { density: 0.0006 },
+            falloff: FogFalloff::Exponential { density: 0.0002 },
             ..default()
         },
     ));

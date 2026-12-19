@@ -11,6 +11,12 @@
 - **Raspberry Pi 5 package**: `--low` renders for a small GPU, and a
   release workflow builds an arm64 package downloadable with `wget`.
 
+### Changed
+
+- **Clearer light** (see [FDR-003](docs/fdr/FDR-003-battlefield-scene.md)):
+  a stronger sun, a weaker sky and a third of the haze, so the battlefield
+  is easier to read. It no longer matches the Blender target frame.
+
 ### Fixed
 
 - The opening view looked from behind the German lines while the player
