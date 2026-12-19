@@ -10,7 +10,7 @@
   British it drives its tanks into the village.
 - **Raspberry Pi 5 package**: `--low` renders for a small GPU, and a
   release workflow builds an arm64 package downloadable with `wget`. Its
-  `install.sh` adds the game to the menu under Games, with an icon.
+  `install.sh` puts a launcher with an icon on the desktop.
 
 ### Changed
 

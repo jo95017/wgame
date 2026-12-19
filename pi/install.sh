@@ -1,30 +1,27 @@
 #!/bin/sh
-# Installs wgame for the current user: the game into ~/.local/share/wgame,
-# a menu entry under Games, and its icon. Run it from the unpacked package;
-# run a newer package's copy to update. --uninstall removes all three.
+# Installs wgame for the current user: the game into ~/.local/share/wgame
+# and a launcher with its icon on the desktop. Run it from the unpacked
+# package; run a newer package's copy to update. --uninstall removes both.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 dest=$data/wgame
-apps=$data/applications
-icons=$data/icons/hicolor
+desktop=$(xdg-user-dir DESKTOP 2>/dev/null || true)
+desktop=${desktop:-$HOME/Desktop}
 
-refresh() {
-    if command -v update-desktop-database >/dev/null 2>&1; then
-        update-desktop-database "$apps" || true
-    fi
-    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-        gtk-update-icon-cache -q -t "$icons" || true
-    fi
+# v0.1.1 put a menu entry and themed icons here instead.
+remove_menu_entry() {
+    rm -f "$data/applications/wgame.desktop" \
+        "$data/icons/hicolor/scalable/apps/wgame.svg" \
+        "$data/icons/hicolor/256x256/apps/wgame.png"
 }
 
 case ${1:-} in
     --uninstall)
         rm -rf "$dest"
-        rm -f "$apps/wgame.desktop" "$icons/scalable/apps/wgame.svg" \
-            "$icons/256x256/apps/wgame.png"
-        refresh
+        rm -f "$desktop/wgame.desktop"
+        remove_menu_entry
         echo "wgame removed"
         exit 0
         ;;
@@ -49,19 +46,18 @@ if [ "$here" != "$dest" ]; then
     cp -R "$here"/. "$dest"/
 fi
 
-mkdir -p "$apps" "$icons/scalable/apps" "$icons/256x256/apps"
-cp "$here/wgame.svg" "$icons/scalable/apps/wgame.svg"
-cp "$here/wgame.png" "$icons/256x256/apps/wgame.png"
-cat > "$apps/wgame.desktop" <<EOF
+remove_menu_entry
+mkdir -p "$desktop"
+cat > "$desktop/wgame.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=wgame
 GenericName=WW2 wargame
 Comment=Normandy 1944: command British or German tanks
 Exec="$dest/wgame-pi"
-Icon=wgame
+Icon=$dest/wgame.png
 Terminal=false
-Categories=Game;StrategyGame;
 EOF
-refresh
-echo "wgame installed in $dest; find it in the menu under Games"
+# Some desktops only launch an executable .desktop file.
+chmod +x "$desktop/wgame.desktop"
+echo "wgame installed in $dest, with a launcher on the desktop"
