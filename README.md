@@ -27,7 +27,8 @@ They are designed to be identified at a glance from a high camera at **24-96
 pixels**, against Normandy summer terrain, and to hold up when the camera
 comes in close: tracks are modelled link by link, and hatches, tools and
 fittings are real geometry. They are heavy on purpose, to be simplified only
-if the game's frame rate needs it, which has not been measured yet. See
+if the game's frame rate needs it. The development Mac still holds 60 fps with
+them; a Raspberry Pi has not been tried. See
 [ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md) for the
 colour system and [FDR-001](docs/fdr/FDR-001-vehicle-asset-set.md) for the set
 as a whole.

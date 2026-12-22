@@ -46,7 +46,10 @@ more; but the game's camera also comes in close, where the first models, at
 1,000 to 3,400 triangles, looked bare. The Firefly is "a very long line out of a boxy hull with a lump on the
 back of the turret"; the Panzer IV is "a hard-edged slab inside its skirts".
 **Tradeoff:** Around forty times the geometry per vehicle, with no reduced
-versions for distance. The cost in the game has not been measured yet.
+versions for distance. In the game's opening view the development Mac still holds
+60 fps. Captures that macOS left unthrottled showed about 0.5 ms more a frame
+(4.5 to 5.0 ms), which may miss some GPU time. A Raspberry Pi has not been
+tried.
 
 ### 2. The 17-pounder barrel is exaggerated in diameter but not in length
 

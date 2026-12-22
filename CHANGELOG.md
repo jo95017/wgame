@@ -7,7 +7,7 @@
 - **All six vehicles remodelled in close-up detail** (see
   [FDR-001](docs/fdr/FDR-001-vehicle-asset-set.md)): link-by-link tracks,
   suspension, hatches, tools and interiors, 44,000 to 118,000 triangles each.
-  Frame rate in the game has not been measured with them yet.
+  A Mac still holds 60 fps with them; a Raspberry Pi has not been tried.
 - The Panzer IV's turret is a separate part and can traverse.
 - Tank gun barrels are nearer their true thickness, and the Firefly's star is
   smaller.
