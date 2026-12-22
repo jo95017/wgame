@@ -192,6 +192,8 @@ RUBBER = Swatch("rubber", "#2a2724", roughness=0.90)
 GUN_STEEL = Swatch("gun_steel", "#4a4e4a", roughness=0.44, metallic=0.70)
 EXHAUST_RUST = Swatch("exhaust_rust", "#6b4a33", roughness=0.94)
 GLASS = Swatch("glass", "#4a5a63", roughness=0.16, metallic=0.0)
+# Bare ash: the hafts of shovels, picks and axes. Provisional, with the rest.
+WOOD = Swatch("wood", "#6f6350", roughness=0.90)
 PROP_BLADE = Swatch("prop_blade", "#26241f", roughness=0.40, metallic=0.30)
 
 MARKING_WHITE = Swatch("marking_white", "#ddd8c8", roughness=0.80)
@@ -207,6 +209,6 @@ ALL_SWATCHES: tuple[Swatch, ...] = (
     BRITISH_OLIVE, BRITISH_OLIVE_TURRET, BRITISH_OLIVE_DUSTY, BRITISH_OLIVE_DARK, BRITISH_TILT_GREEN,
     GERMAN_DUNKELGELB, GERMAN_DUNKELGELB_DUSTY, GERMAN_RUNNING_GEAR, GERMAN_CAMO_GREEN, GERMAN_CAMO_BROWN,
     RAF_DARK_GREEN, RAF_OCEAN_GREY, RAF_MEDIUM_SEA_GREY,
-    TRACK_STEEL, RUBBER, GUN_STEEL, EXHAUST_RUST, GLASS, PROP_BLADE,
+    TRACK_STEEL, RUBBER, GUN_STEEL, EXHAUST_RUST, GLASS, WOOD, PROP_BLADE,
     MARKING_WHITE, MARKING_BLACK, MARKING_RED, MARKING_BLUE,
 )
