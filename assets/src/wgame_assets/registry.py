@@ -132,8 +132,12 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         length=7.02,     # 5.92 m hull, 7.02 m overall with the KwK 40 forward
         width=3.33,      # 2.88 m over tracks, 3.33 m over the Schuerzen
         height=2.68,
-        triangle_budget=4200,
+        triangle_budget=120_000,
         module="panzer_iv",
+        # The Bosch headlamp, on the port guard only, is the only glass.
+        chirality_material="glass",
+        chirality_side="port",
+        groups=("hull", "turret"),
         notes="Schuerzen side skirts make the plan view a distinctly slab-sided rectangle.",
     ),
     VehicleSpec(

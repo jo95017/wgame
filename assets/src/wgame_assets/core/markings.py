@@ -408,6 +408,13 @@ def camo_patch(
         angle = base_angle + rng.uniform(-0.38, 0.38) * (2.0 * math.pi / points)
         distance = radius * rng.uniform(0.58, 1.0)
         outline.append((math.cos(angle) * distance, math.sin(angle) * distance))
+    # Cut the corners three times over: a spray gun leaves no points.
+    for _ in range(3):
+        outline = [
+            (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+            for a, b in zip(outline, [*outline[1:], outline[0]])
+            for t in (0.25, 0.75)
+        ]
     return flat_shape(name, outline, z, center=center)
 
 
