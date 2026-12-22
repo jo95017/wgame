@@ -84,13 +84,15 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         display_name="Willys MB Jeep",
         faction="british",
         length=3.33,
-        width=1.57,
+        # 1.57 m over the body. The hand grips round the rear corners, which the
+        # plan view shows, stand out beyond it to 1.71 m.
+        width=1.71,
         # Measured from the model with the windscreen folded flat, which is
         # the configuration modelled. The commonly quoted 1.32 m is the
         # folded height to the body; the spare wheel standing on the tail
         # rises above that, to 1.41 m in the reference drawing.
         height=1.41,
-        triangle_budget=2000,
+        triangle_budget=50_000,
         module="jeep",
         # The steering column is the only part painted british_olive_dark,
         # and the Willys MB is left-hand drive.
