@@ -145,11 +145,11 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         display_name="Sd.Kfz. 251/1 Ausf. D half-track",
         faction="german",
         length=5.80,
-        width=2.16,      # 2.1 m printed for the hull; the waist and fenders measure 2.16
+        width=2.10,
         # Measured over the MG shield. The printed 1.75 m is the hull, which
         # the side view measures at 1.77 m.
         height=2.15,
-        triangle_budget=3000,
+        triangle_budget=120_000,
         module="sdkfz251",
         # The Bosch headlight, on the left front fender only on the late
         # Ausf. D, is the only part in glass.
