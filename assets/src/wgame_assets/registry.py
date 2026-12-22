@@ -114,7 +114,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         length=5.99,
         width=2.26,
         height=2.99,
-        triangle_budget=3000,
+        triangle_budget=80_000,
         module="bedford",
         # The cab-roof observation hatch is the only part painted
         # british_olive_dark, and it sits to port, over the passenger.
