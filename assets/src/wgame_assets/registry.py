@@ -65,7 +65,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         # visible along the hull side.
         width=2.67,
         height=2.74,
-        triangle_budget=4200,
+        triangle_budget=100_000,
         module="firefly",
         # The loader's hatch is the only part painted british_olive_dark, and
         # it sits to port at x = +0.40. The commander's cupola is offset to
@@ -74,9 +74,9 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         chirality_side="port",
         groups=("hull", "turret"),
         notes=(
-            "The 17-pdr barrel is the identifying feature and is modelled at "
-            "near-true length but exaggerated diameter, because a true-scale "
-            "barrel is close to one pixel wide at the target display size."
+            "Close-up detail, measured from the four-view. The 17-pdr barrel is "
+            "true in length and 1.25 times true in diameter, so that it holds "
+            "together at a distance."
         ),
     ),
     VehicleSpec(
