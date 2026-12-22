@@ -1,26 +1,20 @@
 """Blender materials built from the palette, cached by name.
 
-Materials are deliberately plain: a Principled BSDF with a flat base colour,
-a roughness and a metallic value, and nothing else. No textures, no UV maps,
-no vertex colours, no node graphs.
+A material is a Principled BSDF whose base colour is the vertex colour, which
+:mod:`weathering` paints, times one of the tiling maps in :mod:`surface`, with
+the matching normal map. Roughness and metallic are single values from the
+palette.
 
-That is a design decision rather than a shortcut, and it follows from the
-target. The glTF exporter reads exactly these three sockets and turns them
-into a ``pbrMetallicRoughness`` block, which Bevy loads into a
-``StandardMaterial`` with no import settings, no asset processing and no
-custom shader. Anything cleverer would have to be reproduced on the engine
-side to look the same, and at 24-48 pixels it would not survive the
-downscale anyway.
-
-Detail therefore comes from *geometry and material breaks* rather than from
-surface texture, because a silhouette change and a colour change are the two
-things that still read when a vehicle is forty pixels wide.
+The glTF exporter turns exactly this arrangement into ``COLOR_0``, a
+``baseColorTexture`` and a ``normalTexture``, and Bevy multiplies them in its
+``StandardMaterial``, so the game needs no shader of its own (ADR-008).
 """
 
 from __future__ import annotations
 
 import bpy
 
+from . import surface
 from .palette import Swatch
 
 
@@ -45,7 +39,24 @@ def material_for(swatch: Swatch) -> bpy.types.Material:
             "the Blender default surface node set has changed"
         )
 
-    bsdf.inputs["Base Color"].default_value = swatch.base_color()
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    painted = nodes.new("ShaderNodeVertexColor").outputs["Color"]
+    kind = surface.kind_of(swatch.name)
+    if kind is not None:
+        colour = nodes.new("ShaderNodeTexImage")
+        colour.image = surface.image(kind, "colour")
+        multiply = nodes.new("ShaderNodeMix")
+        multiply.data_type, multiply.blend_type = "RGBA", "MULTIPLY"
+        multiply.inputs[0].default_value = 1.0
+        links.new(colour.outputs["Color"], multiply.inputs[6])
+        links.new(painted, multiply.inputs[7])
+        painted = multiply.outputs[2]
+        relief = nodes.new("ShaderNodeTexImage")
+        relief.image = surface.image(kind, "normal")
+        bump = nodes.new("ShaderNodeNormalMap")
+        links.new(relief.outputs["Color"], bump.inputs["Color"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    links.new(painted, bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = swatch.roughness
     bsdf.inputs["Metallic"].default_value = swatch.metallic
     # Painted and canvas surfaces have no meaningful specular tint; leaving

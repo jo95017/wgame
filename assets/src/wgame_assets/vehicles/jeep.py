@@ -11,7 +11,7 @@ The Jeep is kept at true scale. It is supposed to look small beside a tank.
 The windscreen is **folded flat on the bonnet**, a common field
 configuration chosen in review, where the drawing shows it raised. It is a
 frame with **no glass**: opaque glass would be wrong, and translucent glass
-is ruled out by ADR-003.
+is ruled out by ADR-008, which keeps every material opaque.
 """
 
 from __future__ import annotations

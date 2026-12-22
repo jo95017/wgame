@@ -28,6 +28,8 @@ against Normandy summer terrain.
   resolving their shapes.
 - Vehicles carry national markings: Allied star, Balkenkreuz, RAF roundels
   and D-Day invasion stripes. The Bedford carries none.
+- Vehicles look used: faded paint, dust, mud, grime, worn edges, exhaust
+  soot and gun smoke, with fine grain and relief on every surface.
 - Sprites and live geometry share one light rig, whose angles are recorded in
   every sprite manifest.
 - The build validates each asset against published dimensions and a triangle
@@ -40,12 +42,12 @@ against Normandy summer terrain.
 **Decision:** Every vehicle is designed around what it looks like as a
 24-48 pixel shape, and is then modelled as closely as its drawing allows:
 link-by-link tracks, bolts, hatches, tools and interiors as real geometry,
-44,000 to 118,000 triangles each. It is simplified only if the game needs it.
+58,000 to 183,000 triangles each. It is simplified only if the game needs it.
 **Why:** At the target size a viewer resolves a shape and a colour, nothing
 more; but the game's camera also comes in close, where the first models, at
 1,000 to 3,400 triangles, looked bare. The Firefly is "a very long line out of a boxy hull with a lump on the
 back of the turret"; the Panzer IV is "a hard-edged slab inside its skirts".
-**Tradeoff:** Around forty times the geometry per vehicle, with no reduced
+**Tradeoff:** Around fifty times the geometry per vehicle, with no reduced
 versions for distance. In the game's opening view the development Mac still holds
 60 fps. Captures that macOS left unthrottled showed about 0.5 ms more a frame
 (4.5 to 5.0 ms), which may miss some GPU time. A Raspberry Pi has not been
@@ -79,21 +81,19 @@ compartment, which reads from above as a dark hole in a small pale shape.
 its faces are painted black, white or camouflage by where they lie.
 **Why:** They are the highest contrast feature in the whole asset set and the
 reason the aircraft is identifiable in a single frame. Applying them as decals
-over a tapered, cambered surface would have needed UVs, which ADR-003 rules
-out.
+over a tapered, cambered surface would have needed an unwrapped wing.
 **Tradeoff:** More geometry and more code than a texture, and changing the
 stripe layout means rebuilding the wing's skin.
 
-### 5. German camouflage is deliberately too weak to be accurate
+### 5. German camouflage is sprayed, and softer than the real scheme
 
-**Decision:** The ambush-scheme swatches are held close in value to
-dunkelgelb, and applied as a few soft patches: on the Panzer IV's skirts and
-turret roof.
-**Why:** A faithful high-contrast blotch pattern shatters a 32-pixel vehicle
-into fragments that read as several small objects rather than one tank. See
-ADR-004.
-**Tradeoff:** A close-up Panzer IV looks under-camouflaged to anyone who knows
-the scheme.
+**Decision:** Green and brown are sprayed over the dunkelgelb of the Panzer
+IV and the half-track in broad soft-edged bands, held close to it in value.
+**Why:** A faithful high-contrast pattern shatters a 32-pixel vehicle into
+fragments that read as several small objects rather than one tank. See
+ADR-004. It used to be a few patches laid on the skirts and turret, which
+looked like stickers close up.
+**Tradeoff:** Anyone who knows the scheme will find it a little pale.
 
 ### 6. Per-vehicle sprite framing, with scale in the manifest
 
@@ -141,9 +141,19 @@ showed each at a glance.
 **Tradeoff:** The drawings cannot be committed, since several are
 copyrighted, so a check can only be re-run on a machine that has them.
 
+### 10. Weathering is computed, not painted
+
+**Decision:** One pass ages every vehicle by the same rules: dust settles on
+what faces up, mud on what is low, grime where parts shelter each other. A
+vehicle module only lists its stains, such as where its exhaust points. The
+Typhoon gets no mud.
+**Why:** It survives any change of shape, and keeps the set looking as if it
+fought in one place. See ADR-008.
+**Tradeoff:** No one-off damage or markings of an individual vehicle.
+
 ## Related
 
-- **ADRs:** ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-006, ADR-007
+- **ADRs:** ADR-001, ADR-002, ADR-004, ADR-005, ADR-006, ADR-007, ADR-008
 
 ## Open Questions
 

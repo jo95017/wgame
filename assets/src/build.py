@@ -28,7 +28,7 @@ if str(HERE) not in sys.path:
 import bpy  # noqa: E402  - must follow the sys.path setup above
 
 from wgame_assets import registry  # noqa: E402
-from wgame_assets.core import assembly, export, meshbuild, render, scene  # noqa: E402
+from wgame_assets.core import assembly, export, meshbuild, render, scene, surface, weathering  # noqa: E402
 
 PROJECT_ROOT = HERE.parent.parent
 GLTF_DIR = PROJECT_ROOT / "assets" / "gltf"
@@ -150,6 +150,7 @@ def build_vehicle(spec: registry.VehicleSpec) -> bpy.types.Object:
             joined[group.name].parent = joined[group.parent]
 
     bpy.context.view_layer.update()
+    weathering.apply(list(joined.values()), airborne=spec.airborne, stains=getattr(module, "STAINS", ()), camouflaged=spec.camouflaged)
     return next(joined[group.name] for group in groups if group.is_root())
 
 
@@ -221,6 +222,10 @@ def main() -> int:
     print(f"building {len(specs)} vehicle(s), stages: {', '.join(stages)}")
     started = time.monotonic()
     failures: list[str] = []
+
+    if "gltf" in stages:
+        for channel in ("colour", "normal"):
+            surface.save("ground", channel, GLTF_DIR / "textures")
 
     for spec in specs:
         print(f"\n== {spec.display_name} ({spec.key})")

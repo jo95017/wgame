@@ -35,6 +35,7 @@ class VehicleSpec:
     module: str
     tolerance: float = 0.08
     airborne: bool = False
+    camouflaged: bool = False     # green and brown sprayed over dunkelgelb
     # A material used by exactly one off-centre part, plus the side it must
     # fall on. Mirroring is an isometry, so it preserves size, triangle count,
     # axis order, centring and ground contact: every dimensional test passes
@@ -65,7 +66,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         # visible along the hull side.
         width=2.67,
         height=2.74,
-        triangle_budget=100_000,
+        triangle_budget=170_000,
         module="firefly",
         # The loader's hatch is the only part painted british_olive_dark, and
         # it sits to port at x = +0.40. The commander's cupola is offset to
@@ -92,7 +93,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         # folded height to the body; the spare wheel standing on the tail
         # rises above that, to 1.41 m in the reference drawing.
         height=1.41,
-        triangle_budget=50_000,
+        triangle_budget=65_000,
         module="jeep",
         # The steering column is the only part painted british_olive_dark,
         # and the Willys MB is left-hand drive.
@@ -114,7 +115,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         length=5.99,
         width=2.26,
         height=2.99,
-        triangle_budget=80_000,
+        triangle_budget=140_000,
         module="bedford",
         # The cab-roof observation hatch is the only part painted
         # british_olive_dark, and it sits to port, over the passenger.
@@ -132,8 +133,9 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         length=7.02,     # 5.92 m hull, 7.02 m overall with the KwK 40 forward
         width=3.33,      # 2.88 m over tracks, 3.33 m over the Schuerzen
         height=2.68,
-        triangle_budget=120_000,
+        triangle_budget=200_000,
         module="panzer_iv",
+        camouflaged=True,
         # The Bosch headlamp, on the port guard only, is the only glass.
         chirality_material="glass",
         chirality_side="port",
@@ -149,8 +151,9 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         # Measured over the MG shield. The printed 1.75 m is the hull, which
         # the side view measures at 1.77 m.
         height=2.15,
-        triangle_budget=120_000,
+        triangle_budget=145_000,
         module="sdkfz251",
+        camouflaged=True,
         # The Bosch headlight, on the left front fender only on the late
         # Ausf. D, is the only part in glass.
         chirality_material="glass",
@@ -179,7 +182,7 @@ VEHICLES: tuple[VehicleSpec, ...] = (
         # against the three-view: the belly and wing root sit lower than the
         # first model had them.
         height=2.72,
-        triangle_budget=100_000,
+        triangle_budget=90_000,
         module="typhoon",
         tolerance=0.06,
         airborne=True,

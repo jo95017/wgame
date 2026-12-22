@@ -1,4 +1,4 @@
-"""A minimal, dependency-free reader for the JSON chunk of a ``.glb`` file.
+"""A minimal, dependency-free reader and writer for a ``.glb``'s JSON chunk.
 
 This exists so that the validation tests can inspect exported assets from the
 host Python interpreter, which has no ``bpy``, without pulling in a glTF
@@ -89,6 +89,42 @@ def read_json_chunk(path: str | Path) -> dict:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise GlbError(f"{path}: JSON chunk is not valid UTF-8 JSON") from exc
+
+
+def write_json_chunk(path: str | Path, document: dict) -> None:
+    """Replace a ``.glb``'s JSON chunk, leaving its binary chunk as it is.
+
+    Raises:
+        GlbError: if the file is not a readable binary glTF.
+    """
+    read_json_chunk(path)         # refuses anything malformed
+    data = Path(path).read_bytes()
+    after = data[20 + struct.unpack_from("<I", data, 12)[0] :]
+    raw = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    raw += b" " * (-len(raw) % 4)
+    head = struct.pack("<III", _MAGIC, 2, 20 + len(raw) + len(after))
+    Path(path).write_bytes(head + struct.pack("<II", len(raw), _CHUNK_JSON) + raw + after)
+
+
+def link_textures(document: dict, maps: dict[str, tuple[str, str]]) -> None:
+    """Point materials at shared image files, by relative path.
+
+    ``maps`` gives each material name's colour and normal map. Sharing the
+    files keeps one copy on disk and one on the graphics card, where an
+    exporter would put a copy in every vehicle.
+    """
+    uris = sorted({uri for pair in maps.values() for uri in pair})
+    document["images"] = [{"uri": uri} for uri in uris]
+    # Linear with mipmaps, repeating.
+    document["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+    document["textures"] = [{"source": index, "sampler": 0} for index in range(len(uris))]
+    for material in document.get("materials", []):
+        # The vertex colours are the whole colour, so nothing else tints it.
+        material["pbrMetallicRoughness"]["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
+        if material["name"] in maps:
+            colour, normal = maps[material["name"]]
+            material["pbrMetallicRoughness"]["baseColorTexture"] = {"index": uris.index(colour)}
+            material["normalTexture"] = {"index": uris.index(normal)}
 
 
 def _accessor_bounds(document: dict, accessor_index: int) -> Bounds:

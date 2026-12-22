@@ -20,7 +20,7 @@ from pathlib import Path
 
 import bpy
 
-from . import glb, meshbuild
+from . import glb, surface
 from ..registry import VehicleSpec
 
 
@@ -184,8 +184,11 @@ def export_vehicle(obj: bpy.types.Object, spec: VehicleSpec, out_dir: Path) -> E
         export_apply=True,
         export_materials="EXPORT",
         export_normals=True,
-        export_tangents=False,        # no normal maps, so tangents would be dead weight
-        export_texcoords=False,       # flat colours only, there are no UVs to carry
+        export_tangents=False,        # Bevy works them out as it loads
+        export_texcoords=True,
+        export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False,
+        export_image_format="NONE",   # linked below, one copy for the whole fleet
         export_cameras=False,
         export_lights=False,
         export_animations=False,
@@ -195,7 +198,17 @@ def export_vehicle(obj: bpy.types.Object, spec: VehicleSpec, out_dir: Path) -> E
     if not path.exists():
         raise ExportError(f"{spec.key}: exporter reported success but {path} does not exist")
 
-    report = validate_document(glb.read_json_chunk(path), spec)
+    document = glb.read_json_chunk(path)
+    kinds = {name: surface.kind_of(name) for name in glb.material_names(document)}
+    maps = {
+        name: tuple(f"textures/{surface.save(kind, channel, out_dir / 'textures').name}" for channel in ("colour", "normal"))
+        for name, kind in kinds.items()
+        if kind is not None
+    }
+    glb.link_textures(document, maps)
+    glb.write_json_chunk(path, document)
+
+    report = validate_document(document, spec)
     return ExportReport(
         path=path,
         triangles=report.triangles,

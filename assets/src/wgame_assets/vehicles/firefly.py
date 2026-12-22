@@ -41,6 +41,7 @@ from ..core.palette import (
     TRACK_STEEL,
     WOOD,
 )
+from ..core.weathering import Stain
 from ..registry import VehicleSpec
 
 # --- hull -------------------------------------------------------------------
@@ -99,6 +100,14 @@ BARREL_SCALE = 1.25           # diameter only; its length is true
 MUZZLE_Y = -4.72
 
 STAR_RADIUS = 0.36
+
+
+# --- soot and exhaust ---------------------------------------------------------
+
+STAINS = (
+    Stain((0.35, 2.62, 1.15), (0.30, 2.52, 1.75), 0.50),
+    Stain((0.0, MUZZLE_Y, GUN_Z), (0.0, MUZZLE_Y + 0.75, GUN_Z), 0.16),
+)
 
 
 # --- surfaces ---------------------------------------------------------------

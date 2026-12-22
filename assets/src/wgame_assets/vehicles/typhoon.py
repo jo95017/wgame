@@ -17,7 +17,7 @@ What makes it a Typhoon:
 
 The propeller has **no blades**. In flight it is a faint disc at most, and
 still blades read as a stopped engine. A translucent disc is ruled out by
-ADR-003. The aircraft is modelled in flight with the gear up.
+ADR-008. The aircraft is modelled in flight with the gear up.
 """
 
 from __future__ import annotations
@@ -46,6 +46,7 @@ from ..core.palette import (
     TRACK_STEEL,
     Swatch,
 )
+from ..core.weathering import Stain
 from ..registry import VehicleSpec
 
 THRUST_Z = 2.20
@@ -94,6 +95,21 @@ CANNON_X = (2.56, 3.345)
 # stations are an estimate.
 ROCKET_X = (2.95, 3.50, 4.05, 4.60)
 SEAM = 0.0035                 # how proud a panel joint stands
+
+
+# --- soot and exhaust ---------------------------------------------------------
+
+STAINS = (
+    # The Sabre's exhaust, washed back along the fuselage.
+    # Lead in the petrol leaves a pale core to the soot.
+    Stain((0.60, -3.05, 2.12), (0.48, 0.60, 2.02), 0.36, strength=1.0, colour="#0f0d0b"),
+    Stain((0.60, -2.95, 2.12), (0.52, -0.60, 2.05), 0.17, strength=0.75, colour="#8b8171"),
+    # Gun smoke over the leading edge, and spent-case smears behind the ports.
+    *(Stain((x, -3.40, 1.62), (x, -2.35, 1.74), 0.16, strength=0.6) for x in CANNON_X),
+    *(Stain((x, -2.60, 1.45), (x, -1.20, 1.50), 0.14, strength=0.6) for x in CANNON_X),
+    # Oil from under the cowling.
+    Stain((0.0, -3.30, 1.10), (0.0, 0.60, 1.35), 0.26, strength=0.45, colour="#2a2118"),
+)
 
 
 # --- surfaces ---------------------------------------------------------------

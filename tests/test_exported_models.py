@@ -10,6 +10,8 @@ Blender changes its defaults, this is where it surfaces.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from wgame_assets import registry
@@ -171,20 +173,62 @@ def test_materials_come_from_the_palette(document: dict):
         assert name in known, f"{name!r} is not a palette swatch"
 
 
-def test_materials_are_opaque_and_unlit_by_textures(document: dict):
-    """Flat PBR only: no textures, no alpha blending, nothing to configure.
+def test_materials_are_opaque_and_share_the_texture_files(document: dict, gltf_dir: Path):
+    """Paint, metal, cloth and wood have grain, from image files the vehicles share (ADR-008).
 
-    This is what lets Bevy load the file with no import settings at all. If a
-    texture ever creeps in, the engine side needs to grow asset processing to
-    match, so it should be a deliberate decision rather than a surprise.
+    An embedded image would mean a copy of the same texture in every vehicle,
+    and a missing one a warning in the log and a white vehicle in the game.
     """
-    assert "images" not in document, "a texture was exported; the pipeline is texture-free"
-    for material in document.get("materials", []):
+    for image in document["images"]:
+        assert "bufferView" not in image, "a texture was embedded in the vehicle"
+        assert (gltf_dir / image["uri"]).is_file(), f"{image['uri']} is missing"
+
+    for material in document["materials"]:
+        name = material["name"]
         assert material.get("alphaMode", "OPAQUE") == "OPAQUE"
-        pbr = material.get("pbrMetallicRoughness", {})
-        assert "baseColorTexture" not in pbr
-        base = pbr.get("baseColorFactor", [1, 1, 1, 1])
-        assert base[3] == pytest.approx(1.0), "a translucent material would need engine setup"
+        if name in ("glass", "rubber"):
+            continue        # smooth on purpose
+        assert "baseColorTexture" in material["pbrMetallicRoughness"], f"{name} has no grain"
+        assert "normalTexture" in material, f"{name} has no relief"
+
+
+def test_paint_is_carried_by_the_vertices(document: dict):
+    """Vertex colour is the whole colour, so nothing else may tint it.
+
+    A second colour set is how Blender's exporter signals that it wrote the
+    wrong one first.
+    """
+    for material in document["materials"]:
+        factor = material["pbrMetallicRoughness"].get("baseColorFactor", [1, 1, 1, 1])
+        assert factor == pytest.approx([1.0, 1.0, 1.0, 1.0])
+    for mesh in document["meshes"]:
+        for primitive in mesh["primitives"]:
+            attributes = primitive["attributes"]
+            assert {"COLOR_0", "TEXCOORD_0", "NORMAL"} <= attributes.keys()
+            assert "COLOR_1" not in attributes
+
+
+def test_rewriting_the_json_chunk_keeps_the_geometry(
+    tmp_path: Path, gltf_dir: Path, spec: registry.VehicleSpec
+):
+    source = gltf_dir / f"{spec.key}.glb"
+    copy = tmp_path / source.name
+    copy.write_bytes(source.read_bytes())
+
+    changed = glb.read_json_chunk(copy) | {"extras": {"note": "é, so not one byte a letter"}}
+    glb.write_json_chunk(copy, changed)
+
+    assert glb.read_json_chunk(copy) == changed
+    binary = changed["buffers"][0]["byteLength"]
+    assert copy.read_bytes()[-binary:] == source.read_bytes()[-binary:]
+
+
+def test_rewriting_refuses_a_file_that_is_not_a_model(tmp_path: Path):
+    path = tmp_path / "not.glb"
+    path.write_bytes(b"plainly not a binary glTF file")
+    with pytest.raises(glb.GlbError):
+        glb.write_json_chunk(path, {})
+    assert path.read_bytes().startswith(b"plainly")
 
 
 def test_vehicle_is_not_mirrored(document: dict, spec: registry.VehicleSpec):

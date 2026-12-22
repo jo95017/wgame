@@ -1,6 +1,7 @@
 # ADR-003: Flat PBR materials only, with no textures, UVs or vertex colours
 
 **Date:** 2026-09-22
+**Superseded by:** [ADR-008](ADR-008-vertex-colour-weathering-and-shared-textures.md), once the camera came close
 
 ## Context
 

@@ -16,10 +16,6 @@ What makes it a Panzer IV:
 * **The Schuerzen**: thin plates hung from a rail along the hull, and a
   second set wrapped round the turret.
 
-**The camouflage is deliberately weak** (FDR-001, decision 5): a faithful
-ambush scheme breaks a 32 pixel tank into fragments, so the patches are few
-and close in value to the base colour.
-
 The turret really sits 7 cm to port. It is centred here, because the engine
 and the export tests expect a turret to turn about the centre line.
 
@@ -41,8 +37,6 @@ from ..core import assembly, markings, meshbuild, running_gear
 from ..core.detail import Kit, lathe, prism, repeat, rounded_rect, seat, tube
 from ..core.palette import (
     EXHAUST_RUST,
-    GERMAN_CAMO_BROWN,
-    GERMAN_CAMO_GREEN,
     GERMAN_DUNKELGELB,
     GERMAN_DUNKELGELB_DUSTY,
     GERMAN_RUNNING_GEAR,
@@ -54,6 +48,7 @@ from ..core.palette import (
     TRACK_STEEL,
     WOOD,
 )
+from ..core.weathering import Stain
 from ..registry import VehicleSpec
 
 GROUND_Z = -0.030             # the bottom of the track, as drawn
@@ -92,9 +87,6 @@ SKIRT_LINE = ((-2.42, 0.96, 1.26), (-2.30, 0.78, 1.50), (-1.73, 0.52, 1.61), (-1
 SKIRT_JOINTS = (-2.30, -1.73, -0.95, -0.02, 0.91, 1.75, 2.46)
 RAIL = ((-2.41, 1.485), (-1.88, 1.560), (1.98, 1.560), (2.51, 1.480))
 
-# Camouflage on the skirts: (sheet, distance along it, height, radius, colour).
-SKIRT_CAMO = ((1, 0.50, 1.08, 0.36, GERMAN_CAMO_GREEN), (2, 0.50, 1.06, 0.40, GERMAN_CAMO_BROWN), (3, 0.50, 1.12, 0.40, GERMAN_CAMO_GREEN), (4, 0.50, 1.04, 0.38, GERMAN_CAMO_BROWN))
-
 # --- turret -----------------------------------------------------------------
 
 TURRET_Y = 0.08
@@ -105,6 +97,14 @@ CUPOLA_Y = 0.58
 # Plan path of the turret skirt's port half, nose to tail: (x, y, top z).
 TURRET_SKIRT = ((0.655, -1.000, 1.96), (0.790, -0.985, 2.04), (1.020, -0.905, 2.140), (1.150, -0.200, 2.195), (1.220, 0.145, 2.215), (1.155, 0.500, 2.215), (1.030, 0.880, 2.215), (0.820, 1.400, 2.215), (0.520, 1.690, 2.215), (0.270, 1.795, 2.215), (0.0, 1.815, 2.215))
 TURRET_SKIRT_Z = 1.72
+
+
+# --- soot and exhaust ---------------------------------------------------------
+
+STAINS = (
+    Stain((-0.17, 2.66, 1.40), (-0.17, 2.30, 1.75), 0.38, mirrored=False),
+    Stain((0.0, -4.06, 1.995), (0.0, -3.45, 1.995), 0.16),
+)
 
 
 # --- surfaces ---------------------------------------------------------------
@@ -537,18 +537,6 @@ def _build_skirts(kit: Kit) -> None:
                 out = lean[0] + (lean[1] - lean[0]) * (y - start) / (end - start)
                 path.append((side * (SKIRT_X + step + out), y, bottom, top))
             kit.add(meshbuild.plan_wall("skirt", path, 0.007), plate, smooth=25.0)
-            for sheet, along, height, radius, colour in SKIRT_CAMO:
-                if sheet == index:
-                    x = SKIRT_X + step + lean[0] + (lean[1] - lean[0]) * along + 0.004
-                    normal = (side, -(lean[1] - lean[0]) / (end - start), 0.0)
-                    seed = index * 10 + (side > 0)
-                    patch = markings.camo_patch("skirt_camo", radius, markings.DECAL_LIFT, seed=seed)
-                    spot = Matrix.Translation((side * x, start + (end - start) * along, height))
-                    up = Vector((0.0, 0.30, 1.0)).normalized()
-                    out = Vector(normal).normalized()
-                    # Sprayed in slanting bands, taller than they are wide.
-                    lie = Matrix((up.cross(out), up, out)).transposed().to_4x4() @ Matrix.Diagonal((0.72, 1.30, 1.0, 1.0))
-                    kit.add(patch, colour, at=spot @ lie, smooth=None)
             # Hooks that drop over the rail, two to a sheet.
             if end - start > 0.5:
                 for y in (start + 0.16, end - 0.16):
@@ -705,8 +693,6 @@ def _build_turret_roof(kit: Kit) -> None:
             return seat((x, y, 2.285))
         slope = (2.285 - 2.195) / 0.82
         return seat((x, y, 2.285 + (y - 0.02) * slope), (0, -slope, 1))
-
-    kit.add(markings.camo_patch("roof_camo", 0.30, markings.DECAL_LIFT, seed=51), GERMAN_CAMO_BROWN, at=top(0.26, -0.38), smooth=None)
 
     # Fume extractor cover, screws, and the loader's signal port.
     kit.add(lathe("fan_cover", [(0.133, 0.0), (0.133, 0.012), (0.122, 0.020), (0.0, 0.022)], segments=32), paint, at=top(-0.31, -0.255))

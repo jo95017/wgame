@@ -22,7 +22,6 @@ so the top surfaces are the ones that get seen.
 from __future__ import annotations
 
 import math
-import random
 
 from . import meshbuild
 
@@ -373,48 +372,6 @@ def disc(
         )
         for i in range(segments)
     ]
-    return flat_shape(name, outline, z, center=center)
-
-
-def camo_patch(
-    name: str,
-    radius: float,
-    z: float,
-    *,
-    center: tuple[float, float] = (0.0, 0.0),
-    seed: int = 0,
-    points: int = 9,
-) -> "meshbuild.bpy.types.Object":
-    """An irregular blob, for sprayed camouflage on a horizontal surface.
-
-    A regular polygon is useless here. Sprayed camouflage has no straight
-    edges and no symmetry, and a hexagon laid on an engine deck does not read
-    as paint at all: it reads as a modelling mistake, which is worse than
-    having no camouflage. Jittering both the radius and the angular spacing
-    of each vertex is enough to destroy the regularity that gives it away.
-
-    The jitter is driven by an explicitly seeded generator rather than the
-    global one, so a given patch is identical on every build. Assets that
-    change silently between runs are impossible to review.
-
-    Args:
-        seed: selects which blob you get. Different values on different
-            patches stop the same outline repeating across one vehicle.
-    """
-    rng = random.Random(seed)
-    outline: list[tuple[float, float]] = []
-    for index in range(points):
-        base_angle = 2.0 * math.pi * index / points
-        angle = base_angle + rng.uniform(-0.38, 0.38) * (2.0 * math.pi / points)
-        distance = radius * rng.uniform(0.58, 1.0)
-        outline.append((math.cos(angle) * distance, math.sin(angle) * distance))
-    # Cut the corners three times over: a spray gun leaves no points.
-    for _ in range(3):
-        outline = [
-            (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-            for a, b in zip(outline, [*outline[1:], outline[0]])
-            for t in (0.25, 0.75)
-        ]
     return flat_shape(name, outline, z, center=center)
 
 
