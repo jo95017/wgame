@@ -16,16 +16,18 @@ Six vehicles, built procedurally in Blender and shipped in two forms:
 
 | Vehicle | Faction | Size (W x H x L) | Triangles | Nodes |
 |---------|---------|------------------|-----------|-------|
-| Sherman Firefly VC | British | 2.72 x 2.81 x 7.80 m | 2074 | hull + turret |
-| Willys MB Jeep | British | 1.58 x 1.39 x 3.30 m | 1478 | hull |
-| Bedford QLD 3-ton 4x4 lorry | British | 2.26 x 2.99 x 5.85 m | 1612 | hull |
-| Sd.Kfz. 251/1 Ausf. D half-track | German | 2.16 x 2.15 x 5.74 m | 1040 | hull |
-| Panzer IV Ausf. H | German | 3.38 x 2.55 x 7.02 m | 1936 | hull |
-| Hawker Typhoon Mk IB | RAF | 12.67 x 2.72 x 9.73 m | 3376 | hull |
+| Sherman Firefly VC | British | 2.69 x 2.81 x 7.75 m | 87,277 | hull + turret |
+| Willys MB Jeep | British | 1.72 x 1.39 x 3.31 m | 44,228 | hull |
+| Bedford QLD 3-ton 4x4 lorry | British | 2.29 x 3.00 x 5.96 m | 55,100 | hull |
+| Sd.Kfz. 251/1 Ausf. D half-track | German | 2.18 x 2.13 x 5.81 m | 87,946 | hull |
+| Panzer IV Ausf. H | German | 3.28 x 2.70 x 7.02 m | 117,486 | hull + turret |
+| Hawker Typhoon Mk IB | RAF | 12.67 x 2.72 x 9.76 m | 47,982 | hull |
 
 They are designed to be identified at a glance from a high camera at **24-96
-pixels**, against Normandy summer terrain, without looking low-poly or
-cartoonish. Everything about them follows from that constraint — see
+pixels**, against Normandy summer terrain, and to hold up when the camera
+comes in close: tracks are modelled link by link, and hatches, tools and
+fittings are real geometry. They are heavy on purpose, to be simplified only
+if the game's frame rate needs it, which has not been measured yet. See
 [ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md) for the
 colour system and [FDR-001](docs/fdr/FDR-001-vehicle-asset-set.md) for the set
 as a whole.
@@ -38,7 +40,8 @@ assets/
     build.py           entry point
     wgame_assets/
       registry.py      the vehicles, with real dimensions and budgets
-      core/            palette, geometry, materials, markings, export, render
+      core/            palette, geometry, materials, markings, export, render;
+                       detail (bolts, tubes, lathed parts), wheels, tracks
       vehicles/        one module per vehicle
   gltf/                <name>.glb            models, one node per rigid group
   sprites/             <name>.png + .json    16-heading atlas and manifest
@@ -372,7 +375,7 @@ same pixel size makes a Jeep the size of a Sherman.
 ## Status
 
 On `main`, with the battle merged in. All six vehicles build and
-validate; 158 Python tests pass. The world generator, the battlefield scene
+validate; 160 Python tests pass. The world generator, the battlefield scene
 and a playable battle are built, with 121 Rust tests passing. The scene
 scored 6.5/10 against its Blender target frame when that work paused;
 its light and haze have since been made clearer than the target, to make
@@ -393,12 +396,12 @@ vehicles have now been measured against reference drawings and checked with
 
 | Vehicle | State |
 |---------|-------|
-| Sherman Firefly | Re-measured against a four-view. Sharp final-drive nose, 35 degree glacis, corrected bogie spacing, and its turret roof un-mirrored. |
-| Hawker Typhoon | Re-measured against a three-view. Oval fuselage, faired radiator, larger forward-facing spinner, wing and tailplane moved forward about 0.8 m, rounded tips. |
-| Bedford lorry | Rebuilt as a QLD (it was an OY). Forward-control cab, square green tilt, no star. |
-| Panzer IV | Re-measured against two Ausf. H drawings. Hull and superstructure set between the tracks with track guards; Schürzen on rails and brackets; turret Schürzen wrap the turret. |
-| Sd.Kfz. 251/1 | New, built from a side view and a four-view in a saved blog post. Faceted open-topped hull, tapered hood, MG shield, interleaved road wheels. The drawings are only 400 px wide. |
-| Willys Jeep | Re-measured against a four-view. Windscreen folded flat on the bonnet, body raised to its true height, tub wider than the tyres, star-in-circle on the bonnet, steering wheel on the left. |
+| Sherman Firefly | High detail. Re-measured against a four-view. Sharp final-drive nose, 35 degree glacis, corrected bogie spacing, and its turret roof un-mirrored. |
+| Hawker Typhoon | High detail. Re-measured against a three-view. One-skin body with an open radiator duct, cranked wing (it had been built flat), cannon, exhausts, eight RP-3 rockets. The rockets' spacing along the wing is an estimate. |
+| Bedford lorry | High detail. A QLD: tapering forward-control cab, curved mudguards clear of it, one headlamp as drawn, roped canvas tilt open at the back, no star. |
+| Panzer IV | High detail. Re-measured against a 175 px/m Ausf. H drawing, autumn 1943 variant. The superstructure overhangs the tracks (it had been built too narrow); Schürzen on rails; the turret now traverses. |
+| Sd.Kfz. 251/1 | High detail. The open top is 1.40 m across (it had been built 1.80 m). Interior, interleaved wheels, MG 42. The drawings are only 400 px wide, so small fittings are the least certain in the set. |
+| Willys Jeep | High detail. Re-measured against a four-view. Windscreen folded flat on the bonnet, body raised to its true height, tub wider than the tyres, star-in-circle on the bonnet, steering wheel on the left. |
 
 Decisions already taken, so they are not reopened by accident:
 
@@ -407,8 +410,8 @@ Decisions already taken, so they are not reopened by accident:
   had been built mirrored because of it.
 - **No propeller haze disc.** The Typhoon's propeller is a spinner only. This
   keeps ADR-003's no-alpha rule intact across the whole set.
-- **No suspension detail.** Tracks are solid runs; road wheels and bogies
-  behind them are not modelled, being too much detail at game distances.
+- **Tracks and suspension are modelled in full.** They were solid runs until
+  the high-detail pass.
 - **The Jeep's windscreen is folded, as an empty frame.** The reference shows
   it raised; folded is a common field configuration, and leaving out the
   glass avoids both opaque glass and alpha blending.
@@ -423,7 +426,7 @@ Known weak points:
   the terrain
   ([ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md)).
   The palette is to be revisited as a whole once the shapes settle.
-- The hero preview camera crops the Bedford's tilt.
+- The hero preview camera crops the Bedford's tilt and the Jeep's tail.
 
 Also outstanding: no game code, no Bevy-side verification of the axis
 convention (the one unverified link in the chain — see
