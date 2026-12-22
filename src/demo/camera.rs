@@ -17,13 +17,22 @@ use bevy::window::PrimaryWindow;
 use std::f32::consts::{PI, TAU};
 
 /// Closest and farthest the camera may be from its focus, metres.
-pub const MIN_DISTANCE: f32 = 40.0;
+pub const MIN_DISTANCE: f32 = 7.0;
 pub const MAX_DISTANCE: f32 = 1400.0;
-/// Shallowest and steepest look down, radians.
-pub const MIN_PITCH: f32 = 20.0 * PI / 180.0;
+/// Shallowest look down, radians, from close in and from farther out. Close
+/// in, the camera may drop to eye level beside a vehicle; from high up a
+/// shallow view would only show the edge of the map.
+pub const MIN_PITCH_NEAR: f32 = 6.0 * PI / 180.0;
+pub const MIN_PITCH_FAR: f32 = 20.0 * PI / 180.0;
+/// The distances those two hold at, metres; between them the limit slides.
+const PITCH_NEAR: f32 = 25.0;
+const PITCH_FAR: f32 = 120.0;
+/// Steepest look down, radians.
 pub const MAX_PITCH: f32 = 85.0 * PI / 180.0;
-/// Least height of the camera above the ground beneath it, metres.
-pub const MIN_CLEARANCE: f32 = 12.0;
+/// Least height of the camera above the ground beneath it, metres, from
+/// close in and from farther out.
+const CLEARANCE_NEAR: f32 = 1.2;
+const CLEARANCE_FAR: f32 = 12.0;
 /// How far inside the map edge the focus must stay, metres.
 const EDGE_MARGIN: f32 = 60.0;
 
@@ -76,10 +85,34 @@ pub fn axes(yaw: f32) -> (Vec2, Vec2) {
     (forward, Vec2::new(forward.y, -forward.x))
 }
 
+/// The shallowest pitch allowed at `distance`.
+pub fn lowest_pitch(distance: f32) -> f32 {
+    let t = (distance / PITCH_NEAR).ln() / (PITCH_FAR / PITCH_NEAR).ln();
+    MIN_PITCH_NEAR + (MIN_PITCH_FAR - MIN_PITCH_NEAR) * t.clamp(0.0, 1.0)
+}
+
+/// How far above the ground the camera must stay at `distance`.
+pub fn clearance(distance: f32) -> f32 {
+    (distance * 0.12).clamp(CLEARANCE_NEAR, CLEARANCE_FAR)
+}
+
+/// Where the view starts, metres in front of the lens: far enough out to cut
+/// away a tree or hedge standing between the camera and what it looks at,
+/// and near enough to keep the ground at the foot of the screen.
+pub fn near_plane(distance: f32) -> f32 {
+    (distance / 3.0).min(60.0)
+}
+
+/// How far above the ground the camera aims: at a vehicle's middle close in,
+/// at the ground itself from farther out.
+fn aim_height(distance: f32) -> f32 {
+    1.1 * (1.0 - (distance - 15.0) / 45.0).clamp(0.0, 1.0)
+}
+
 /// Keeps a pose inside the camera's limits and the focus on the map.
 pub fn clamp(mut pose: CameraPose) -> CameraPose {
     pose.distance = pose.distance.clamp(MIN_DISTANCE, MAX_DISTANCE);
-    pose.pitch = pose.pitch.clamp(MIN_PITCH, MAX_PITCH);
+    pose.pitch = pose.pitch.clamp(lowest_pitch(pose.distance), MAX_PITCH);
     pose.yaw = pose.yaw.rem_euclid(TAU);
     let reach = HALF - EDGE_MARGIN;
     pose.focus = pose.focus.clamp(Vec2::splat(-reach), Vec2::splat(reach));
@@ -128,15 +161,18 @@ pub fn ease(current: CameraPose, target: CameraPose, dt: f32) -> CameraPose {
     }
 }
 
-/// Where the camera sits for a pose, looking at the focus on the ground.
-/// If that would put it within `MIN_CLEARANCE` of the ground beneath it,
+/// Where the camera sits for a pose, looking at the focus on the ground, or
+/// from close in just above it.
+/// If that would put it within its `clearance` of the ground beneath it,
 /// it rises to clear it and still looks at the focus.
 pub fn placement(pose: &CameraPose, ground: impl Fn(Vec2) -> f32) -> Transform {
-    let focus = pose.focus.extend(ground(pose.focus));
+    let focus = pose
+        .focus
+        .extend(ground(pose.focus) + aim_height(pose.distance));
     let (flat, _) = axes(pose.yaw);
     let forward = (flat * pose.pitch.cos()).extend(-pose.pitch.sin());
     let mut eye = focus - forward * pose.distance;
-    eye.z = eye.z.max(ground(eye.truncate()) + MIN_CLEARANCE);
+    eye.z = eye.z.max(ground(eye.truncate()) + clearance(pose.distance));
     Transform::from_translation(eye).looking_at(focus, Vec3::Z)
 }
 
@@ -238,11 +274,19 @@ pub fn steer(
 pub fn follow(
     time: Res<Time<Real>>,
     battlefield: Res<Battlefield>,
-    mut camera: Single<(&mut Rig, &mut Transform), With<MapCamera>>,
+    mut camera: Single<(&mut Rig, &mut Transform, &mut Projection), With<MapCamera>>,
 ) {
-    let (rig, transform) = &mut *camera;
+    let (rig, transform, projection) = &mut *camera;
     rig.current = ease(rig.current, rig.target, time.delta_secs());
     **transform = placement(&rig.current, |p| battlefield.world.height.at(p));
+    let near = near_plane(rig.current.distance);
+    // Only when it moves: a changed projection is worked out afresh.
+    if let Projection::Perspective(p) = projection.as_ref()
+        && (p.near - near).abs() > 1e-3
+        && let Projection::Perspective(p) = projection.as_mut()
+    {
+        p.near = near;
+    }
 }
 
 #[cfg(test)]
@@ -277,12 +321,12 @@ mod tests {
     fn the_camera_never_goes_under_the_ground() {
         let hill = |p: Vec2| if p.x < -50.0 { 400.0 } else { 0.0 };
         let low = CameraPose {
-            pitch: MIN_PITCH,
+            pitch: MIN_PITCH_FAR,
             distance: 300.0,
             ..pose()
         };
         let t = placement(&low, hill);
-        assert!(t.translation.z >= 400.0 + MIN_CLEARANCE - 1e-3);
+        assert!(t.translation.z >= 400.0 + clearance(300.0) - 1e-3);
     }
 
     #[test]
@@ -307,9 +351,42 @@ mod tests {
         let near = zoom(pose(), 100.0);
         assert_eq!(near.distance, MIN_DISTANCE);
         assert_eq!(turn(pose(), 0.0, 10.0).pitch, MAX_PITCH);
-        assert_eq!(turn(pose(), 0.0, -10.0).pitch, MIN_PITCH);
+        assert_eq!(turn(pose(), 0.0, -10.0).pitch, MIN_PITCH_FAR);
+        assert_eq!(turn(near, 0.0, -10.0).pitch, MIN_PITCH_NEAR);
         let off_map = pan(pose(), Vec2::new(0.0, 1.0e6));
         assert_eq!(off_map.focus.x, HALF - EDGE_MARGIN);
+    }
+
+    #[test]
+    fn zooming_out_from_eye_level_lifts_the_view() {
+        let beside = turn(zoom(pose(), 100.0), 0.0, -10.0);
+        let t = placement(&beside, flat);
+        let height = t.translation.z - 10.0;
+        assert!((1.0..3.0).contains(&height), "eye level, not {height} m");
+        assert_eq!(zoom(beside, -100.0).pitch, MIN_PITCH_FAR);
+    }
+
+    #[test]
+    fn cutting_away_trees_never_cuts_the_ground_at_the_foot_of_the_screen() {
+        let half_view = pose().fov_y / 2.0;
+        for step in 0..60 {
+            let distance = MIN_DISTANCE * (MAX_DISTANCE / MIN_DISTANCE).powf(step as f32 / 59.0);
+            for pitch in [0.0, 45.0_f32.to_radians(), MAX_PITCH] {
+                let view = clamp(CameraPose {
+                    distance,
+                    pitch,
+                    ..pose()
+                });
+                let t = placement(&view, |_| 0.0);
+                let steepest = -t.forward().z.asin() + half_view;
+                let foot = t.translation.z / steepest.sin() * half_view.cos();
+                assert!(
+                    near_plane(view.distance) < foot,
+                    "at {distance} m and pitch {} the ground starts {foot} m out",
+                    view.pitch.to_degrees()
+                );
+            }
+        }
     }
 
     #[test]

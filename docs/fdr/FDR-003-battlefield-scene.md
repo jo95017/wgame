@@ -1,7 +1,7 @@
 # FDR-003: Live battlefield scene
 
 **Status:** Active
-**Last reviewed:** 2026-12-19
+**Last reviewed:** 2026-12-22
 
 ## Overview
 
@@ -18,14 +18,17 @@ combat build on.
 - Everything sits under one map root rotated from map coordinates (z up) to
   Bevy's (y up), so all placement code works in map coordinates.
 - Ground: the baked albedo and roughness with a full mip chain (Bevy does not
-  generate mips for runtime images), averaged in linear light.
+  generate mips for runtime images), averaged in linear light. Over it, turf
+  relief and shading repeat every 3.4 m, for the camera close in.
 - Foliage: the eight crown prototypes expanded into merged 256 m chunk
   meshes. Rasterised, ~6M triangles hold 60 fps on an M2 Max.
 - Vehicles: the glTF models placed with the same rotation chain Blender uses;
-  burnt vehicles get a burnt material once their scene spawns.
+  burnt vehicles have their paint charred once their scene spawns.
+- Shadows: the cascades are refitted to how far off the camera is, so a
+  vehicle close up has a sharp shadow and the wide view keeps its own.
 - Effects: tracers, muzzle flashes, rocket motors and sparks as emissive
   meshes with point lights; the fire and smoke pillar as camera-facing
-  billboards with generated noise textures.
+  billboards with generated smoke and flame textures.
 - `--capture` renders off-screen, waits for all models, times the frames,
   retries a black frame and saves a screenshot.
 
@@ -85,7 +88,20 @@ to 15.0 (out of 255); the mean fell from 81 to 74, the old haze having been
 a light veil. It is still an overcast autumn palette. The scene no longer
 matches the target frame, so its 6.5/10 score no longer applies.
 
+### 7. Close-up ground detail is relief and shading, not colour
+
+**Decision:** The turf layer is a normal map and an occlusion map on the
+terrain's second texture coordinates. Colour still comes only from the bake.
+**Rationale:** The bake spreads one texture over the whole map, a blur from
+7 m. Bevy's standard material takes those two maps on their own coordinates,
+so no custom shader is needed, and the wide view keeps its colours: mean
+brightness was 71.2 with the layer and 71.4 without (out of 255).
+**Tradeoff:** Roads, ploughland and flooded patches get the same relief as
+grass.
+
 ## Known gaps
+
+- Trees and hedges are plain rounded shapes, which shows close up.
 
 Judged 6.5/10 against the target: the smoke is a flat slab without lit
 lobes, TAA softens fine detail and breaks thin tracers into dots, saturation

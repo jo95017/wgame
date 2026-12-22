@@ -73,6 +73,37 @@ fn smoke_texture(size: u32, seed: u32) -> Image {
             texels.extend_from_slice(&[a, a, a, a]);
         }
     }
+    square_image(size, texels)
+}
+
+/// Tongues of flame rising from the bottom edge, as light to add: dull red
+/// where they thin out, the full colour in the body.
+fn flame_texture(size: u32, seed: u32) -> Image {
+    let mut texels = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / size as f32;
+            let (side, up) = (p.x * 2.0 - 1.0, 1.0 - p.y);
+            // Noise drawn out upwards, swaying the tongues more the higher
+            // they reach and splitting them apart at the top.
+            let sway = 0.45 * up * fbm(Vec2::new(side * 1.2, p.y * 2.0), 4, seed);
+            let licks = fbm(Vec2::new((side + sway) * 4.5, p.y * 2.2), 5, seed + 1);
+            let width = 0.85 * (1.0 - up).sqrt();
+            let across = 1.0 - ((side + sway).abs() / width.max(0.01)).powi(2);
+            let foot = (up * 8.0).min(1.0);
+            let border = ((1.0 - side.abs()).min(1.0 - up) * 6.0).min(1.0);
+            let heat = (across.max(0.0) * (1.0 - 0.6 * up) + 0.9 * licks * up.sqrt())
+                .clamp(0.0, 1.0)
+                * foot
+                * border;
+            let level = |power: f32| (heat.powf(power) * 255.0) as u8;
+            texels.extend_from_slice(&[level(1.3), level(1.7), level(2.2), 255]);
+        }
+    }
+    square_image(size, texels)
+}
+
+fn square_image(size: u32, texels: Vec<u8>) -> Image {
     let extent = Extent3d {
         width: size,
         height: size,
@@ -199,8 +230,10 @@ pub fn load_assets(
         // Hot enough that the tone mapping bleaches the core towards the
         // target's pink-white.
         emissive: LinearRgba::rgb(1.0, 0.36, 0.08) * 25.0 * blender_to_bevy(),
-        emissive_texture: Some(smoke_textures[0].clone()),
+        emissive_texture: Some(images.add(flame_texture(256, 401))),
         alpha_mode: AlphaMode::Add,
+        // Otherwise the fire's own lamp glints off the whole square.
+        reflectance: 0.0,
         fog_enabled: false,
         ..default()
     });
@@ -527,6 +560,20 @@ mod tests {
         let alpha = |x: usize, y: usize| data[(y * 32 + x) * 4 + 3];
         assert_eq!(alpha(0, 0), 0);
         assert!(alpha(16, 16) > 60);
+    }
+
+    #[test]
+    fn flames_are_black_at_every_edge_but_not_empty() {
+        let size = 64;
+        let img = flame_texture(size, 401);
+        let data = img.data.unwrap();
+        let red = |x: u32, y: u32| data[((y * size + x) * 4) as usize];
+        for i in 0..size {
+            for (x, y) in [(i, 0), (0, i), (size - 1, i)] {
+                assert!(red(x, y) < 30, "{x},{y} is {}", red(x, y));
+            }
+        }
+        assert!((0..size).any(|x| red(x, size * 3 / 4) > 200));
     }
 
     #[test]

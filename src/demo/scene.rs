@@ -17,8 +17,14 @@ use crate::worldgen::{World, bake};
 use bevy::anti_alias::taa::TemporalAntiAliasing;
 use bevy::camera::Exposure;
 use bevy::core_pipeline::tonemapping::Tonemapping;
-use bevy::light::{CascadeShadowConfigBuilder, NotShadowCaster, ShadowFilteringMethod};
+use bevy::ecs::system::SystemParam;
+use bevy::image::ImageLoaderSettings;
+use bevy::light::{
+    CascadeShadowConfig, CascadeShadowConfigBuilder, NotShadowCaster, ShadowFilteringMethod,
+};
+use bevy::mesh::UvChannel;
 use bevy::pbr::{ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel};
+use bevy::platform::collections::HashMap;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::view::ColorGrading;
@@ -39,6 +45,10 @@ const SUN_AZIMUTH: f32 = 225.0 * PI / 180.0;
 
 /// PCSS light size for the sun. See the sun's spawn.
 const SOFT_SHADOW_SIZE: f32 = 40.0;
+
+/// Farthest the first shadow cascade reaches, and any shadow, metres.
+const FIRST_CASCADE: f32 = 520.0;
+const SHADOW_DISTANCE: f32 = 1600.0;
 
 /// Direction sunlight travels, in map coordinates.
 pub fn sun_direction() -> Vec3 {
@@ -118,13 +128,40 @@ pub fn spawn_vehicle(
     spawned.id()
 }
 
-/// A vehicle that has burnt: every part of it gets the burnt material,
-/// when its glTF scene spawns or, if it is already there, at once.
+/// A vehicle that has burnt: every part of it is charred, when its glTF
+/// scene spawns or, if it is already there, at once.
 #[derive(Component)]
 pub struct Burnt;
 
 #[derive(Resource)]
 pub struct BurntMaterial(Handle<StandardMaterial>);
+
+/// The charred copy of each vehicle mesh, by the mesh it was made from. The
+/// models carry their paint as vertex colours, which are shared by every
+/// vehicle of a kind, so a burnt one needs a mesh of its own.
+#[derive(Resource, Default)]
+pub struct Charred(HashMap<AssetId<Mesh>, Handle<Mesh>>);
+
+/// Soot, and the rust that comes through it where paint has burnt away.
+fn char_colour(at: Vec3) -> [f32; 4] {
+    let wave = (at.x * 4.3 + (at.z * 3.1).sin() * 1.7).sin() * (at.y * 5.1 + at.z * 2.3).cos();
+    let fleck = (at.x * 23.0 + at.y * 17.0).sin() * (at.z * 19.0 - at.y * 11.0).sin();
+    let rust = ((wave + 0.45 * fleck) * 0.9 + 0.1).clamp(0.0, 1.0);
+    let colour = Vec3::new(0.030, 0.026, 0.023).lerp(Vec3::new(0.150, 0.066, 0.034), rust * 0.8);
+    colour.extend(1.0).to_array()
+}
+
+/// Copies a mesh with its paint burnt off.
+fn char_mesh(mesh: &Mesh) -> Option<Mesh> {
+    let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+    let colours: Vec<[f32; 4]> = positions
+        .iter()
+        .map(|&p| char_colour(Vec3::from_array(p)))
+        .collect();
+    let mut burnt = mesh.clone();
+    burnt.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+    Some(burnt)
+}
 
 #[allow(clippy::too_many_arguments)]
 pub fn setup(
@@ -143,7 +180,18 @@ pub fn setup(
 
     // Ground: the baked albedo and roughness over the terrain mesh.
     let baked = bake::bake(world, battlefield.texture_size);
+    // Turf, repeated every few metres over that, for the camera close in.
+    let turf = |name: &str| {
+        assets
+            .load_builder()
+            .with_settings(|s: &mut ImageLoaderSettings| s.is_srgb = false)
+            .load::<Image>(format!("gltf/textures/ground_{name}.png"))
+    };
     let ground = materials.add(StandardMaterial {
+        occlusion_texture: Some(turf("colour")),
+        occlusion_channel: UvChannel::Uv1,
+        normal_map_texture: Some(turf("normal")),
+        normal_map_channel: UvChannel::Uv1,
         base_color_texture: Some(images.add(convert::albedo_image(&baked))),
         metallic_roughness_texture: Some(images.add(convert::roughness_image(&baked))),
         perceptual_roughness: 1.0,
@@ -164,9 +212,13 @@ pub fn setup(
     };
     for layer in scenery::build(world) {
         let material = layer_material(layer.layer, &mut materials);
+        let to_mesh = match layer.layer {
+            Layer::Terrain => convert::terrain_mesh,
+            _ => convert::mesh,
+        };
         for chunk in layer.chunks.iter().filter(|c| !c.is_empty()) {
             commands.spawn((
-                Mesh3d(meshes.add(convert::mesh(chunk))),
+                Mesh3d(meshes.add(to_mesh(chunk))),
                 MeshMaterial3d(material.clone()),
                 ChildOf(root),
             ));
@@ -192,7 +244,8 @@ pub fn setup(
 
     // Vehicles, and the Typhoon diving on its rocket run.
     commands.insert_resource(BurntMaterial(materials.add(StandardMaterial {
-        base_color: LinearRgba::rgb(0.03, 0.022, 0.017).into(),
+        // The charred meshes carry the colour; this pits it.
+        base_color_texture: Some(assets.load("gltf/textures/metal_colour.png")),
         perceptual_roughness: 0.95,
         ..default()
     })));
@@ -240,13 +293,7 @@ pub fn setup(
             ..default()
         },
         Transform::default().looking_to(sun_direction(), Vec3::Z),
-        CascadeShadowConfigBuilder {
-            num_cascades: if battlefield.low { 2 } else { 4 },
-            first_cascade_far_bound: 520.0,
-            maximum_distance: 1600.0,
-            ..default()
-        }
-        .build(),
+        cascades(sc.camera.distance, battlefield.low),
         ChildOf(root),
     ));
     // The target's sky is a gradient from (0.30, 0.31, 0.31) at the horizon
@@ -275,7 +322,7 @@ pub fn setup(
         },
         Projection::Perspective(PerspectiveProjection {
             fov: sc.camera.fov_y,
-            near: 1.0,
+            near: camera::near_plane(sc.camera.distance),
             far: 5000.0,
             ..default()
         }),
@@ -327,34 +374,91 @@ pub fn setup(
     ));
 }
 
-/// Chars a vehicle destroyed in play, whose model has already spawned. The
-/// selection ring is a child of the vehicle too, and is left alone.
-pub fn char_burnt(
-    added: Query<Entity, Added<Burnt>>,
-    burnt: Res<BurntMaterial>,
-    children: Query<&Children>,
-    mut parts: Query<&mut MeshMaterial3d<StandardMaterial>, Without<SelectionRing>>,
-) {
-    for vehicle in &added {
-        for part in children.iter_descendants(vehicle) {
-            if let Ok(mut material) = parts.get_mut(part) {
-                material.0 = burnt.0.clone();
+/// What charring a vehicle's parts needs.
+#[derive(SystemParam)]
+pub struct Charrer<'w, 's> {
+    material: Res<'w, BurntMaterial>,
+    charred: ResMut<'w, Charred>,
+    meshes: ResMut<'w, Assets<Mesh>>,
+    children: Query<'w, 's, &'static Children>,
+    // The selection ring is a child of the vehicle too, and is left alone.
+    parts: Query<
+        'w,
+        's,
+        (
+            &'static mut Mesh3d,
+            &'static mut MeshMaterial3d<StandardMaterial>,
+        ),
+        Without<SelectionRing>,
+    >,
+}
+
+impl Charrer<'_, '_> {
+    /// Chars every mesh in a vehicle whose model has spawned.
+    fn char(&mut self, vehicle: Entity) {
+        for part in self.children.iter_descendants(vehicle) {
+            let Ok((mut mesh, mut material)) = self.parts.get_mut(part) else {
+                continue;
+            };
+            material.0 = self.material.0.clone();
+            let id = mesh.0.id();
+            if !self.charred.0.contains_key(&id) {
+                let Some(burnt) = self.meshes.get(id).and_then(char_mesh) else {
+                    continue;
+                };
+                let burnt = self.meshes.add(burnt);
+                // Charring it again must not char the copy.
+                self.charred.0.insert(burnt.id(), burnt.clone());
+                self.charred.0.insert(id, burnt);
             }
+            mesh.0 = self.charred.0[&id].clone();
         }
     }
 }
 
-/// Gives every mesh in a burnt vehicle's spawned scene the burnt material.
-fn burn(
-    ready: On<WorldInstanceReady>,
-    burnt: Res<BurntMaterial>,
-    children: Query<&Children>,
-    mut parts: Query<&mut MeshMaterial3d<StandardMaterial>>,
+/// Chars a vehicle destroyed in play, whose model has already spawned.
+pub fn char_burnt(added: Query<Entity, Added<Burnt>>, mut charrer: Charrer) {
+    for vehicle in &added {
+        charrer.char(vehicle);
+    }
+}
+
+/// Chars a burnt vehicle when its model spawns.
+fn burn(ready: On<WorldInstanceReady>, mut charrer: Charrer) {
+    charrer.char(ready.entity);
+}
+
+/// How far the first shadow cascade reaches with the camera this far from its
+/// focus, metres. It covers what is in view: near a vehicle, a cascade sized
+/// for the whole field would draw its shadow in blocks. In steps, because
+/// refitting makes shadow edges crawl.
+fn first_cascade(distance: f32) -> f32 {
+    let reach = (distance * 1.6).clamp(14.0, FIRST_CASCADE);
+    FIRST_CASCADE * 2f32.powf((reach / FIRST_CASCADE).log2().ceil())
+}
+
+fn cascades(distance: f32, low: bool) -> CascadeShadowConfig {
+    let first = first_cascade(distance);
+    CascadeShadowConfigBuilder {
+        num_cascades: if low { 2 } else { 4 },
+        first_cascade_far_bound: first,
+        maximum_distance: (first * if low { 12.0 } else { 40.0 }).clamp(300.0, SHADOW_DISTANCE),
+        ..default()
+    }
+    .build()
+}
+
+/// Refits the sun's shadow cascades as the camera moves in and out.
+pub fn fit_shadows(
+    battlefield: Res<Battlefield>,
+    rig: Single<&Rig, With<MapCamera>>,
+    mut sun: Single<&mut CascadeShadowConfig, With<DirectionalLight>>,
+    mut fitted: Local<f32>,
 ) {
-    for part in children.iter_descendants(ready.entity) {
-        if let Ok(mut material) = parts.get_mut(part) {
-            material.0 = burnt.0.clone();
-        }
+    let first = first_cascade(rig.current.distance);
+    if *fitted != first {
+        *fitted = first;
+        **sun = cascades(rig.current.distance, battlefield.low);
     }
 }
 
@@ -387,6 +491,31 @@ mod tests {
             (north * Vec3::Z - Vec3::Y).length() < 1e-5,
             "heading 90 degrees should face north"
         );
+    }
+
+    #[test]
+    fn shadows_sharpen_close_in_and_reach_across_the_field_from_afar() {
+        assert_eq!(first_cascade(1400.0), FIRST_CASCADE);
+        assert!(first_cascade(7.0) < 20.0);
+        // Every distance is covered by a cascade a little longer than it.
+        for d in [7.0, 20.0, 60.0, 200.0] {
+            assert!(first_cascade(d) >= d * 1.6 - 1e-3 && first_cascade(d) <= d * 3.3);
+        }
+    }
+
+    #[test]
+    fn charring_darkens_a_mesh_and_leaves_the_original() {
+        let painted = Mesh::from(Cuboid::default())
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.8, 0.7, 0.4, 1.0]; 24]);
+        let burnt = char_mesh(&painted).unwrap();
+        let brightest = |m: &Mesh| match m.attribute(Mesh::ATTRIBUTE_COLOR) {
+            Some(bevy::mesh::VertexAttributeValues::Float32x4(c)) => {
+                c.iter().map(|c| c[0].max(c[1])).fold(0.0, f32::max)
+            }
+            other => panic!("no colours: {other:?}"),
+        };
+        assert!(brightest(&burnt) < 0.2);
+        assert_eq!(brightest(&painted), 0.8);
     }
 
     #[test]

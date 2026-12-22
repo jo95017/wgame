@@ -3,7 +3,9 @@
 use crate::scenery::MeshData;
 use crate::scenery::foliage::Foliage;
 use crate::worldgen::bake::Baked;
-use bevy::asset::RenderAssetUsages;
+use bevy::asset::{AssetEvent, AssetServer, Assets, RenderAssetUsages};
+use bevy::ecs::message::MessageReader;
+use bevy::ecs::system::{Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::math::{Quat, Vec3};
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
@@ -39,6 +41,25 @@ pub fn mesh(data: &MeshData) -> Mesh {
     }
     mesh.insert_indices(Indices::U32(data.indices.clone()));
     mesh
+}
+
+/// Metres one repeat of the turf texture covers.
+const TURF_TILE: f32 = 3.4;
+
+/// A terrain chunk, with a second set of texture coordinates that repeats
+/// the turf texture over it. The first set spreads one texture over the
+/// whole map, which close up is a blur.
+pub fn terrain_mesh(data: &MeshData) -> Mesh {
+    let tiled: Vec<[f32; 2]> = data
+        .positions
+        .iter()
+        .map(|p| [p.x / TURF_TILE, p.y / TURF_TILE])
+        .collect();
+    // U runs east everywhere, so that is the tangent.
+    let tangents = vec![[1.0, 0.0, 0.0, 1.0]; data.positions.len()];
+    mesh(data)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, tiled)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, tangents)
 }
 
 /// The foliage instances expanded into plain meshes, one per `CHUNK` square
@@ -174,10 +195,82 @@ pub fn roughness_image(baked: &Baked) -> Image {
     mipmapped(baked.size, &texels, [false; 4], TextureFormat::Rgba8Unorm)
 }
 
+/// Gives each tiling texture mipmaps as it loads, and has it repeat. Bevy
+/// makes no mipmaps for the images it loads, and without them paint grain and
+/// turf would shimmer at any distance.
+pub fn finish_textures(
+    mut loaded: MessageReader<AssetEvent<Image>>,
+    assets: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    for event in loaded.read() {
+        let AssetEvent::Added { id } = event else {
+            continue;
+        };
+        let ours = assets
+            .get_path(*id)
+            .is_some_and(|p| p.path().starts_with("gltf/textures"));
+        if ours && let Some(mut image) = images.get_mut(*id) {
+            add_mipmaps(&mut image);
+        }
+    }
+}
+
+/// Adds a mip chain to a square RGBA8 image that has none, and makes it
+/// repeat. Any other image is left alone.
+fn add_mipmaps(image: &mut Image) {
+    let size = image.width() as usize;
+    let srgb = match image.texture_descriptor.format {
+        TextureFormat::Rgba8UnormSrgb => [true, true, true, false],
+        TextureFormat::Rgba8Unorm => [false; 4],
+        _ => return,
+    };
+    let square = image.width() == image.height() && size.is_power_of_two();
+    let Some(data) = image.data.as_ref().filter(|d| d.len() == size * size * 4) else {
+        return;
+    };
+    if !square || image.texture_descriptor.mip_level_count != 1 {
+        return;
+    }
+    image.data = Some(mip_chain(size, data, srgb));
+    image.texture_descriptor.mip_level_count = size.trailing_zeros() + 1;
+    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        anisotropy_clamp: 8,
+        ..ImageSamplerDescriptor::linear()
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::scenery::foliage::{FoliageInstance, VARIANTS};
+
+    #[test]
+    fn a_loaded_texture_gains_mipmaps_once_and_repeats() {
+        let mut image = Image::new_fill(
+            Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            &[90, 80, 70, 255],
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::default(),
+        );
+        add_mipmaps(&mut image);
+        assert_eq!(image.texture_descriptor.mip_level_count, 4);
+        let length = image.data.as_ref().unwrap().len();
+        assert_eq!(length, (64 + 16 + 4 + 1) * 4);
+        assert!(matches!(
+            &image.sampler,
+            ImageSampler::Descriptor(d) if d.address_mode_u == ImageAddressMode::Repeat
+        ));
+        add_mipmaps(&mut image);
+        assert_eq!(image.data.as_ref().unwrap().len(), length);
+    }
 
     #[test]
     fn mip_chain_has_every_level_down_to_one_texel() {

@@ -29,6 +29,7 @@ use crate::worldgen::{
     self, World,
     scenario::{Faction, Scenario},
 };
+use bevy::asset::AssetEventSystems;
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
 use std::f32::consts::FRAC_PI_2;
@@ -38,19 +39,40 @@ use std::path::PathBuf;
 pub const WIDTH: u32 = 1600;
 pub const HEIGHT: u32 = 900;
 
-/// Parses `X,Y,DISTANCE` (metres) for `--view`.
-fn parse_view(text: &str) -> Result<(Vec2, f32), String> {
+/// Where `--view` starts the camera. Angles are in degrees, and left out
+/// they stay as the scenario has them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct View {
+    pub focus: Vec2,
+    pub distance: f32,
+    pub pitch: Option<f32>,
+    pub yaw: Option<f32>,
+}
+
+/// Parses `X,Y,DISTANCE[,PITCH[,YAW]]` (metres and degrees) for `--view`.
+fn parse_view(text: &str) -> Result<View, String> {
     let parts: Vec<f32> = text
         .split(',')
         .map(|p| p.trim().parse::<f32>())
         .collect::<Result<_, _>>()
         .map_err(|e| format!("bad view {text:?}: {e}"))?;
     match parts[..] {
-        [x, y, d] if x.abs() <= worldgen::HALF && y.abs() <= worldgen::HALF && d > 0.0 => {
-            Ok((Vec2::new(x, y), d))
+        [x, y, distance, ref angles @ ..]
+            if x.abs() <= worldgen::HALF
+                && y.abs() <= worldgen::HALF
+                && distance > 0.0
+                && angles.len() <= 2
+                && angles.iter().all(|a| a.is_finite()) =>
+        {
+            Ok(View {
+                focus: Vec2::new(x, y),
+                distance,
+                pitch: angles.first().copied(),
+                yaw: angles.get(1).copied(),
+            })
         }
         _ => Err(format!(
-            "--view wants X,Y,DISTANCE on the map, not {text:?}"
+            "--view wants X,Y,DISTANCE[,PITCH[,YAW]] on the map, not {text:?}"
         )),
     }
 }
@@ -72,7 +94,7 @@ pub struct Options {
     pub follow_air: bool,
     /// Start looking at this map point from this distance, instead of the
     /// scenario's view.
-    pub view: Option<(Vec2, f32)>,
+    pub view: Option<View>,
     /// The side to command; asked for at the start when not given.
     pub side: Option<Faction>,
     /// Render for a small GPU such as the Raspberry Pi 5's: hard shadows
@@ -82,7 +104,7 @@ pub struct Options {
 
 pub const USAGE: &str = "usage: wgame [--seed N] [--texture SIZE] [--speed X] \
     [--side british|german] [--low] \
-    [--capture OUT.png [--frames N] [--live [--after SECONDS] [--follow-air]]] [--view X,Y,DISTANCE]";
+    [--capture OUT.png [--frames N] [--live [--after SECONDS] [--follow-air]]] [--view X,Y,DISTANCE[,PITCH[,YAW]]]";
 
 impl Options {
     pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self, String> {
@@ -199,9 +221,12 @@ fn spawn_root(mut commands: Commands) {
 pub fn run(options: Options) -> AppExit {
     let world = worldgen::generate(options.seed);
     let mut scenario = worldgen::scenario::generate(&world, options.seed);
-    if let Some((focus, distance)) = options.view {
-        scenario.camera.focus = focus;
-        scenario.camera.distance = distance;
+    if let Some(view) = options.view {
+        let camera = &mut scenario.camera;
+        camera.focus = view.focus;
+        camera.distance = view.distance;
+        camera.pitch = view.pitch.map_or(camera.pitch, f32::to_radians);
+        camera.yaw = view.yaw.map_or(camera.yaw, f32::to_radians);
     }
     // A capture keeps the scenario's view, which the target frame shares.
     let player = options.side.unwrap_or(Faction::British);
@@ -239,11 +264,19 @@ pub fn run(options: Options) -> AppExit {
         (
             units::drive,
             camera::follow,
+            scene::fit_shadows,
             effects::face_camera,
             effects::animate,
         )
             .chain(),
     );
+    app.init_resource::<scene::Charred>()
+        // Between an image arriving and the renderer taking its copy: later
+        // than this and materials keep the unfinished one.
+        .add_systems(
+            PostUpdate,
+            convert::finish_textures.after(AssetEventSystems),
+        );
     let speed = options.speed;
     app.add_systems(Startup, move |mut time: ResMut<Time<Virtual>>| {
         time.set_relative_speed(speed)
@@ -341,8 +374,17 @@ mod tests {
         assert!(parse(&["--view", "99999,0,100"]).is_err());
         assert_eq!(
             parse(&["--view", "10,-20,150"]).unwrap().view,
-            Some((Vec2::new(10.0, -20.0), 150.0))
+            Some(View {
+                focus: Vec2::new(10.0, -20.0),
+                distance: 150.0,
+                pitch: None,
+                yaw: None,
+            })
         );
+        let angled = parse(&["--view", "10,-20,8,12,-90"]).unwrap().view.unwrap();
+        assert_eq!((angled.pitch, angled.yaw), (Some(12.0), Some(-90.0)));
+        assert!(parse(&["--view", "10,-20,8,12,-90,1"]).is_err());
+        assert!(parse(&["--view", "10,-20,8,NaN"]).is_err());
         assert!(parse(&["--live"]).is_err(), "--live without --capture");
         assert!(
             parse(&["--capture", "a.png", "--after", "30"]).is_err(),

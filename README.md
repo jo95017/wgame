@@ -16,17 +16,19 @@ Six vehicles, built procedurally in Blender and shipped in two forms:
 
 | Vehicle | Faction | Size (W x H x L) | Triangles | Nodes |
 |---------|---------|------------------|-----------|-------|
-| Sherman Firefly VC | British | 2.69 x 2.81 x 7.75 m | 87,277 | hull + turret |
-| Willys MB Jeep | British | 1.72 x 1.39 x 3.31 m | 44,228 | hull |
-| Bedford QLD 3-ton 4x4 lorry | British | 2.29 x 3.00 x 5.96 m | 55,100 | hull |
-| Sd.Kfz. 251/1 Ausf. D half-track | German | 2.18 x 2.13 x 5.81 m | 87,946 | hull |
-| Panzer IV Ausf. H | German | 3.28 x 2.70 x 7.02 m | 117,486 | hull + turret |
-| Hawker Typhoon Mk IB | RAF | 12.67 x 2.72 x 9.76 m | 47,982 | hull |
+| Sherman Firefly VC | British | 2.69 x 2.81 x 7.75 m | 156,034 | hull + turret |
+| Willys MB Jeep | British | 1.72 x 1.39 x 3.31 m | 58,100 | hull |
+| Bedford QLD 3-ton 4x4 lorry | British | 2.29 x 3.00 x 5.96 m | 125,078 | hull |
+| Sd.Kfz. 251/1 Ausf. D half-track | German | 2.18 x 2.13 x 5.81 m | 132,030 | hull |
+| Panzer IV Ausf. H | German | 3.28 x 2.70 x 7.02 m | 182,832 | hull + turret |
+| Hawker Typhoon Mk IB | RAF | 12.67 x 2.72 x 9.76 m | 81,840 | hull |
 
 They are designed to be identified at a glance from a high camera at **24-96
 pixels**, against Normandy summer terrain, and to hold up when the camera
 comes in close: tracks are modelled link by link, and hatches, tools and
-fittings are real geometry. They are heavy on purpose, to be simplified only
+fittings are real geometry, and paint is faded, dusty, muddy and worn
+([ADR-008](docs/adr/ADR-008-vertex-colour-weathering-and-shared-textures.md)).
+They are heavy on purpose, to be simplified only
 if the game's frame rate needs it. The development Mac still holds 60 fps with
 them; a Raspberry Pi has not been tried. See
 [ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md) for the
@@ -42,9 +44,10 @@ assets/
     wgame_assets/
       registry.py      the vehicles, with real dimensions and budgets
       core/            palette, geometry, materials, markings, export, render;
-                       detail (bolts, tubes, lathed parts), wheels, tracks
+                       weathering, surface (the tiling textures), detail (bolts, tubes, lathed parts), wheels, tracks
       vehicles/        one module per vehicle
   gltf/                <name>.glb            models, one node per rigid group
+    textures/          surface grain the models share, and the ground's turf
   sprites/             <name>.png + .json    16-heading atlas and manifest
   previews/            inspection renders, including the legibility sheets
 tools/
@@ -171,7 +174,9 @@ otherwise.
 | Zoom | | wheel | two-finger scroll, pinch |
 
 The camera eases towards each move, stays above the ground, and keeps its
-focus on the map.
+focus on the map. It zooms in to 7 m, close enough to look a tank in the eye,
+and tilts lower the closer it is. Trees near the camera
+are cut away; if a hedge right beside a vehicle still hides it, turn the view.
 
 | Action | Input |
 |--------|-------|
@@ -251,8 +256,8 @@ battle. `--live` captures a running battle instead, after `--after`
 seconds of game time, optionally at `--speed` and with `--follow-air`
 keeping the camera on the Typhoon: for example
 `cargo run --release -- --capture out.png --live --after 90 --speed 8`.
-`--view X,Y,DISTANCE` starts the camera on a map point instead of the
-scenario's view. `--capture` waits for every model to load,
+`--view X,Y,DISTANCE[,PITCH[,YAW]]` starts the camera on a map point instead
+of the scenario's view, with the angles in degrees. `--capture` waits for every model to load,
 times `--frames` frames, saves a 1600 x 900 screenshot and exits. It renders
 off-screen, so it works when the window is hidden; frame times are only
 meaningful when the window is visible.
@@ -336,8 +341,10 @@ the terrain when downsampled to 32 pixels.
 
 Target is **Bevy 0.19.1**.
 
-The models are texture-free glTF with flat PBR materials, so they load with
-no import settings:
+The models are glTF with standard PBR materials, so they load with no import
+settings, given the `textures` folder beside them. Bevy makes no mipmaps for
+their textures; add them (as `convert::finish_textures` does) or the grain
+shimmers at a distance:
 
 ```rust
 commands.spawn((
@@ -410,7 +417,7 @@ Decisions already taken, so they are not reopened by accident:
   [ADR-007](docs/adr/ADR-007-plus-x-is-port.md), and the Firefly's turret roof
   had been built mirrored because of it.
 - **No propeller haze disc.** The Typhoon's propeller is a spinner only. This
-  keeps ADR-003's no-alpha rule intact across the whole set.
+  keeps every material opaque across the whole set.
 - **Tracks and suspension are modelled in full.** They were solid runs until
   the high-detail pass.
 - **The Jeep's windscreen is folded, as an empty frame.** The reference shows
@@ -422,7 +429,7 @@ Decisions already taken, so they are not reopened by accident:
 
 Known weak points:
 
-- Colour is provisional. Accurate shapes carry more self-shadow than the
+- The palette is provisional. Accurate shapes carry more self-shadow than the
   first models did, and dunkelgelb was lightened to keep the Panzer IV above
   the terrain
   ([ADR-004](docs/adr/ADR-004-faction-separation-by-luminance-direction.md)).

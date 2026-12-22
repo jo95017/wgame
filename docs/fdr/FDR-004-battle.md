@@ -21,7 +21,8 @@ historical data.
 - **Camera** (`demo/camera.rs`): orbits a focus point; keys, edge pan,
   right-drag, wheel, trackpad pinch, twist, Command + two-finger swipe and
   Option + one-finger swipe. Eases to each move, stays over the ground and
-  inside the map.
+  inside the map. Zooms in to 7 m and tilts down to 6 degrees there; the
+  lowest tilt rises to 20 degrees as it zooms out.
 - **Orders** (`demo/orders.rs`): click to select, Shift-click to add or
   remove, click the ground to move in formation, Shift-click to add
   waypoints, click an enemy to engage it, H to hold fire. Vehicles ordered
@@ -65,7 +66,7 @@ historical data.
   jump; interface panels that take the pointer block orders beneath them)
   and a controls panel (`?` or F1).
 - **Captures**: `--live [--after S] [--speed X] [--follow-air]` and
-  `--view X,Y,D` capture a running battle, so new visuals can be checked
+  `--view X,Y,D[,PITCH[,YAW]]` capture a running battle, so new visuals can be checked
   without a person watching.
 
 ## Design Decisions
@@ -130,6 +131,16 @@ together and reads as one.
 **Decision:** The camera, card and news run on real time; the battle on
 virtual time.
 **Rationale:** The view must still move while the game is paused.
+
+### 9. Whatever stands between the camera and its subject is cut away
+
+**Decision:** The view starts a third of the way to the point looked at
+(at most 60 m out), and close in it aims at a vehicle's middle, not the
+ground.
+**Rationale:** Among bocage hedges a camera 7 to 20 m away is usually inside
+a tree. Starting the view beyond it needs no search for what is in the way.
+**Tradeoff:** A crown that reaches past that point is sliced open, and one
+right beside the vehicle still hides it.
 
 ## Known gaps
 

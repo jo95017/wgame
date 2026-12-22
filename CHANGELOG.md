@@ -2,11 +2,23 @@
 
 ## 2026-12-22
 
+### Added
+
+- **A much closer camera** (see [FDR-004](docs/fdr/FDR-004-battle.md)): zoom
+  in to 7 m, down from 40, and look almost level. Trees in the way are cut
+  away. `--view` also takes a pitch and a yaw.
+- **Weathered vehicles** (see
+  [ADR-008](docs/adr/ADR-008-vertex-colour-weathering-and-shared-textures.md)):
+  dust, mud, grime, faded paint, worn edges, soot and stains, with fine
+  surface grain. The Panzer IV and half-track have sprayed camouflage.
+- Turf underfoot close up, flames with tongues, and wrecks that keep their
+  detail under the char.
+
 ### Changed
 
 - **All six vehicles remodelled in close-up detail** (see
   [FDR-001](docs/fdr/FDR-001-vehicle-asset-set.md)): link-by-link tracks,
-  suspension, hatches, tools and interiors, 44,000 to 118,000 triangles each.
+  suspension, hatches, tools and interiors, 58,000 to 183,000 triangles each.
   A Mac still holds 60 fps with them; a Raspberry Pi has not been tried.
 - The Panzer IV's turret is a separate part and can traverse.
 - Tank gun barrels are nearer their true thickness, and the Firefly's star is
